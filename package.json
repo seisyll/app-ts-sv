@@ -38,8 +38,8 @@
 		"apple:secret": "bun scripts/apple-client-secret.ts"
 	},
 	"devDependencies": {
-		"@electric-sql/pglite": "^0.5.16",
-		"@electric-sql/pglite-socket": "^0.2.19",
+		"@electric-sql/pglite": "^0.6.1",
+		"@electric-sql/pglite-socket": "^0.3.1",
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/cormorant-garamond": "^5.3.0",
