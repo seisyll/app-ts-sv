@@ -7,8 +7,7 @@ import { SOCIAL_PROVIDERS, type SocialProvider } from '#lib/social.js'
         Env: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET; APPLE_CLIENT_ID ( the Services ID ),
         APPLE_CLIENT_SECRET ( a JWT, at most six months: bun run apple:secret ), optional
         APPLE_APP_BUNDLE_IDENTIFIER for sign-in from an iOS app. Each provider's app lists the
-        callback https://<host>/api/auth/callback/<provider> — every workspace host, in
-        shared tenancy. */
+        callback https://<host>/api/auth/callback/<provider>. */
 export function socialProviders( env : Record<string, string | undefined> = process.env ) {
 	// The social module off ( config/modules.ts ): no providers, whatever the environment says.
 	if ( !MODULES.social )

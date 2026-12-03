@@ -1,11 +1,10 @@
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { definePreset } from '#config/define.js'
-import { MODULE_IDS, moduleDefinition, routeOwner, withRequirements, type ModuleId } from '#config/modules.js'
+import { MODULE_IDS, moduleDefinition, routeOwner, type ModuleId } from '#config/modules.js'
 import { full } from '#config/presets/full.js'
 import { resolveClient } from '#config/resolve.js'
 import { modules, routeStub } from '#config/vite.js'
-import { runWithTenant, type TenantRef } from '#lib/server/db/index.js'
 
 const THEMES = [ 'aurora', 'plain' ]
 
@@ -33,11 +32,6 @@ describe( 'the registry', () => {
 		[ null, undefined ]
 	] )( 'knows who owns %s', ( routeId, owner ) => {
 		expect( routeOwner( routeId ) ).toBe( owner )
-	} )
-
-	it( 'drops a module whose requirement is missing', () => {
-		expect( withRequirements( [ 'mail', 'media' ] ) ).toEqual( new Set( [ 'media' ] ) )
-		expect( withRequirements( [ 'mail', 'editor' ] ) ).toEqual( new Set( [ 'mail', 'editor' ] ) )
 	} )
 } )
 
@@ -84,27 +78,13 @@ describe( 'routeStub', () => {
 	} )
 } )
 
-// No database needed: the tenant ref carries what's off.
-describe( 'the workspace\'s modules', () => {
-	const tenant = ( modulesOff : string[] ) : TenantRef => ( { id: 't', slug: 't', name: 'T', modulesOff } )
+// No database needed: the build decides.
+describe( 'the deployment\'s modules', () => {
+	it( 'are the build\'s', async() => {
+		const { activeModules, moduleActive, requireModule } = await import( '#lib/server/modules.js' )
 
-	it( 'are the build\'s, minus what the workspace switched off and what needs it', async() => {
-		const { activeModules } = await import( '#lib/server/modules.js' )
-
-		expect( await runWithTenant( tenant( [] ), activeModules ) ).toEqual( MODULE_IDS )
-		expect( await runWithTenant( tenant( [ 'editor', 'site' ] ), activeModules ) ).toEqual( MODULE_IDS.filter( ( id ) => ![ 'editor', 'mail', 'site' ].includes( id ) ) )
-	} )
-
-	it( 'close a module\'s routes for a workspace that switched it off: 404, or its whenOff', async() => {
-		const { handleModules } = await import( '#lib/server/modules.js' )
-		const resolve = vi.fn( async() => new Response( 'ok' ) )
-		const request = ( id : string, off : string[] ) => runWithTenant( tenant( off ), () => handleModules( { event: { route: { id } }, resolve } as never ) )
-
-		await expect( request( '/app/media', [ 'media' ] ) ).rejects.toMatchObject( { status: 404 } )
-		await expect( request( '/(site)', [ 'site' ] ) ).rejects.toMatchObject( { status: 307, location: '/app' } )
-		// The playground goes by the build alone.
-		expect( await ( await request( '/(dev)/hello/media', [ 'media' ] ) ).text() ).toBe( 'ok' )
-		expect( await ( await request( '/app/media', [] ) ).text() ).toBe( 'ok' )
-		expect( resolve ).toHaveBeenCalledTimes( 2 )
+		expect( await activeModules() ).toEqual( MODULE_IDS )
+		expect( await moduleActive( 'media' ) ).toBe( true )
+		await expect( requireModule( 'media' ) ).resolves.toBeUndefined()
 	} )
 } )

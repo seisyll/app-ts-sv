@@ -39,7 +39,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.title} · {m.site_settings_title()} · {data.tenant.name}</title>
+	<title>{data.title} · {m.site_settings_title()} · {data.workspace.name}</title>
 </svelte:head>
 
 <div class="flex flex-col gap-3">

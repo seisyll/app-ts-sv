@@ -1,9 +1,9 @@
 import { error, redirect } from '@sveltejs/kit'
 import { message, setError, superValidate } from 'sveltekit-superforms'
 import { valibot } from 'sveltekit-superforms/adapters'
+import { APP } from '#lib/config.js'
 import { mailTemplateSchema } from '#lib/mail.js'
 import { m } from '#lib/paraglide/messages.js'
-import { currentTenant } from '#lib/server/db/index.js'
 import { audit } from '#lib/server/audit.js'
 import { validateForm } from '#lib/server/forms.js'
 import { requirePermission } from '#lib/server/guards.js'
@@ -33,7 +33,7 @@ export const load : PageServerLoad = async( event ) => {
 	await requirePermission( event, { settings: [ 'update' ] } )
 
 	const key = templateKey( event.params.key )
-	const [ custom, tenant ] = await Promise.all( [ loadMailTemplate( key ), currentTenant() ] )
+	const custom = await loadMailTemplate( key )
 	const content = custom ?? defaultMailContent( key )
 
 	return {
@@ -44,7 +44,7 @@ export const load : PageServerLoad = async( event ) => {
 		customised : !!custom,
 		form       : await superValidate( content, valibot( mailTemplateSchema ) ),
 		// The saved version with made-up values, as a recipient would see it.
-		preview    : renderMail( key, { content, values: { ...sampleMailValues(), workspace: tenant.name }, baseUrl: event.url.origin } )
+		preview    : renderMail( key, { content, values: { ...sampleMailValues(), workspace: APP.name }, baseUrl: event.url.origin } )
 	}
 }
 

@@ -3,12 +3,10 @@
         object and nothing here imports Prisma's runtime. */
 const codeOf = ( error : unknown ) => ( error as { code ?: unknown } | null )?.code
 
-// P2002: a unique index refused the row. Tenant-scoped unique indexes make that "taken in
-// this workspace", never a collision with another one — answer 409.
+// P2002: a unique index refused the row — "taken", answer 409.
 export const isUniqueViolation = ( error : unknown ) => codeOf( error ) === 'P2002'
 
-// P2003: the row points at a parent that isn't there. Under RLS that includes another
-// workspace's row, which this one cannot see — the caller's bad reference, a 400.
+// P2003: the row points at a parent that isn't there — the caller's bad reference, a 400.
 export const isForeignKeyViolation = ( error : unknown ) => codeOf( error ) === 'P2003'
 
 /* ―― » A delete refused by ON DELETE RESTRICT: the row is still referenced. NOT P2003 —
@@ -23,7 +21,7 @@ export const isRestrictViolation = ( error : unknown ) => codeOf( error ) === 'P
         read from the last one by two requests at once. Bounded: a real duplicate is still
         one five tries later, and reaches the caller as P2002. Jittered: losers that retry in
         the same instant collide again ( billing-app measured it at four concurrent writers ).
-        Wrap the whole tenantTransaction, never a statement inside one — Postgres aborts the
+        Wrap the whole transaction, never a statement inside one — Postgres aborts the
         transaction at the first error. Not for a collision that stays, such as a name a
         person typed: retrying only repeats the same answer. */
 export async function withUniqueRetry<T>( run : () => Promise<T>, attempts = 5 ) : Promise<T> {

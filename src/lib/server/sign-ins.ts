@@ -90,8 +90,8 @@ export async function signInStats( now = new Date() ) {
 	return { ok, refused, addresses: addresses.length, daily }
 }
 
-// How long attempts are kept. The scheduler's signins.purge removes older ones, workspace by
-// workspace ( src/lib/server/jobs ).
+// How long attempts are kept. The scheduler's signins.purge removes older ones
+// ( src/lib/server/jobs ).
 export const SIGN_IN_RETENTION_DAYS = 90
 
 export async function purgeSignIns( now = new Date() ) : Promise<number> {

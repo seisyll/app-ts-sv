@@ -1,4 +1,5 @@
 import { SIDEBAR_COOKIE_NAME } from '#lib/components/ui/sidebar/constants.js'
+import { APP } from '#lib/config.js'
 import { DEFAULT_ROLE } from '#lib/permissions.js'
 import { loadAppearance, rememberAppearance } from '#lib/server/appearance.js'
 import { avatarUrl } from '#lib/server/avatars.js'
@@ -10,7 +11,7 @@ import type { LayoutServerLoad } from './$types'
 // hooks.server.ts already turned away signed-out requests; this just reads the user.
 export const load : LayoutServerLoad = async( event ) => {
 	const { user } = await requireUser( event )
-	const [ tenant, modules ] = await Promise.all( [ event.locals.tenant(), activeModules() ] )
+	const modules = await activeModules()
 	const [ appearance, notifications ] = await Promise.all( [
 		loadAppearance( user.id ),
 		modules.includes( 'notifications' ) ? firstPage( user.id ) : null
@@ -27,7 +28,7 @@ export const load : LayoutServerLoad = async( event ) => {
 		// The bell's first page, so the badge is right on the first paint. Null: no bell.
 		notifications,
 		user       : { name: user.name, email: user.email, image: avatarUrl( user ) ?? undefined, role: user.role ?? DEFAULT_ROLE },
-		tenant     : { name: tenant.name },
+		workspace  : { name: APP.name },
 		sidebarOpen: event.cookies.get( SIDEBAR_COOKIE_NAME ) !== 'false'
 	}
 }

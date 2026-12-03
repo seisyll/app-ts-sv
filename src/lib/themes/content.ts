@@ -76,7 +76,7 @@ export function homeContent( options : Options ) : HomeContent {
 			title  : m.site_features_title(),
 			lead   : m.site_features_lead(),
 			items  : [
-				{ icon: UsersIcon, title: m.site_feature_tenants(), text: m.site_feature_tenants_text() },
+				{ icon: UsersIcon, title: m.site_feature_team(), text: m.site_feature_team_text() },
 				{ icon: ShieldCheckIcon, title: m.site_feature_roles(), text: m.site_feature_roles_text() },
 				{ icon: ChartNoAxesColumnIcon, title: m.site_feature_tables(), text: m.site_feature_tables_text() },
 				{ icon: LanguagesIcon, title: m.site_feature_languages(), text: m.site_feature_languages_text() },

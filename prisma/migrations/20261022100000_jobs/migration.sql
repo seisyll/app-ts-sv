@@ -12,5 +12,5 @@ CREATE TABLE "job_runs" (
     CONSTRAINT "job_runs_pkey" PRIMARY KEY ("name")
 );
 
--- Not a tenant's table: the app reads and writes it whole.
+-- The app records runs; it never removes one.
 GRANT SELECT, INSERT, UPDATE ON job_runs TO app_rls;

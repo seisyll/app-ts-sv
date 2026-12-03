@@ -9,9 +9,10 @@ import { vi } from 'vitest'
         SQL applied verbatim, bridged over TCP so the production client ( src/lib/server/db )
         connects to it unchanged.
 
-        PGlite's session starts as a superuser, which bypasses RLS — proving anything there
-        proves nothing. So: create fixtures asOwner(), then asApp() ( SET ROLE app_rls ) for
-        the assertions. The pool is pinned to one connection so the role sticks.
+        PGlite's session starts as a superuser, which holds every right — a test of what the
+        app may do proves nothing there. So: create fixtures asOwner(), then asApp() ( SET
+        ROLE app_rls ) for the assertions. The pool is pinned to one connection so the role
+        sticks.
 
         Import modules that use the database AFTER this resolves ( await import(…) ), so they
         bind to the same client instance. */
@@ -49,10 +50,10 @@ export async function createTestDatabase() {
 
 	return {
 		...db,
-		asOwner: () => db.prisma.$executeRawUnsafe( 'RESET ROLE' ),
-		asApp  : () => db.prisma.$executeRawUnsafe( 'SET ROLE app_rls' ),
+		asOwner: () => db.db.$executeRawUnsafe( 'RESET ROLE' ),
+		asApp  : () => db.db.$executeRawUnsafe( 'SET ROLE app_rls' ),
 		async close() {
-			await db.prisma.$disconnect()
+			await db.db.$disconnect()
 			await server.stop()
 			await pglite.close()
 		}

@@ -8,8 +8,7 @@ import { ac, DEFAULT_ROLE, roles } from '#lib/permissions.js'
 import { log } from '#lib/server/log.js'
 import { SOCIAL_LABELS, type SocialProvider } from '#lib/social.js'
 import { audit, type AuditEntry } from '#lib/server/audit.js'
-import { currentTenant, db, tenantTransaction } from '#lib/server/db/index.js'
-import type { PrismaClient } from '#lib/server/db/generated/client.js'
+import { db } from '#lib/server/db/index.js'
 import { sendMail } from '#lib/server/mail/gate.js'
 import { notify } from '#lib/server/notifications/gate.js'
 import { afterAuth, beforeAuth, CLIENT_IP } from '#lib/server/sign-in-guard.js'
@@ -17,9 +16,8 @@ import { recordSignIn } from '#lib/server/sign-ins.js'
 import { socialProviders } from '#lib/server/social.js'
 import { appUrl } from '#lib/server/url.js'
 
-/* ―― » better-auth on the tenant-scoped database: users, sessions and accounts are rows
-        of the request's tenant, so a session from one tenant does not exist in another
-        and the same email can sign up separately in each.
+/* ―― » better-auth on the app's database: users, sessions and accounts are rows like any
+        other, and an email belongs to one account.
 
         Email + password, scrypt hashing ( better-auth's default ), roles from
         #lib/permissions via the admin plugin. Sign-up is OFF unless AUTH_SIGNUP=true —
@@ -27,48 +25,7 @@ import { appUrl } from '#lib/server/url.js'
         a new account must verify its email before it can sign in. Reset, verification and
         invite links go out through the workspace's mail ( #lib/server/mail ).
 
-        Env: BETTER_AUTH_SECRET ( ≥ 32 chars ), BETTER_AUTH_URL ( single tenancy ),
-        AUTH_SIGNUP. Shared tenancy derives the base URL from each request's host; unknown
-        hosts never get this far ( tenant resolution 404s them on the first query ). */
-
-type UserUpdate = { where : Record<string, unknown> }
-
-/* ―― » better-auth's schema calls user.email unique, so some writes go `where: { email }`
-        ( verifying an email does ). Here it is unique per TENANT, which Prisma only accepts
-        spelled out as the compound key — so that one shape is rewritten, everything else
-        passes through. */
-function emailPerTenant<C extends object>( client : C ) : C {
-	return new Proxy( client, {
-		get: ( target, key, receiver ) => {
-			const value = Reflect.get( target, key, receiver )
-
-			if ( key !== 'user' )
-				return value
-
-			const users = value as { update : ( args : UserUpdate ) => Promise<unknown> }
-
-			return new Proxy( users, {
-				get: ( model, method, modelReceiver ) => ( method === 'update'
-					? async( args : UserUpdate ) => {
-						const { email, ...rest } = args.where
-
-						return users.update( typeof email === 'string' && !( 'id' in rest ) && !( 'tenantId_email' in rest )
-							? { ...args, where: { ...rest, tenantId_email: { tenantId: ( await currentTenant() ).id, email } } }
-							: args )
-					}
-					: Reflect.get( model, method, modelReceiver ) )
-			} )
-		}
-	} )
-}
-
-// better-auth's adapter wants a Prisma client. Give it the tenant-scoped one, with
-// $transaction opening a tenant transaction — the scoped client can't nest one itself.
-const authDb = new Proxy( emailPerTenant( db ), {
-	get: ( target, key, receiver ) => ( key === '$transaction'
-		? ( fn : Parameters<typeof tenantTransaction>[0] ) => tenantTransaction( ( tx ) => fn( emailPerTenant( tx ) ) )
-		: Reflect.get( target, key, receiver ) )
-} ) as unknown as PrismaClient
+        Env: BETTER_AUTH_SECRET ( ≥ 32 chars ), BETTER_AUTH_URL, AUTH_SIGNUP. */
 
 export const signUpEnabled = () => process.env.AUTH_SIGNUP === 'true'
 
@@ -106,14 +63,13 @@ async function sendResetEmail( user : { id : string, email : string, name : stri
 
 // `cookies: false` for code that runs outside a SvelteKit request ( tests, scripts ).
 export function createAuth( { cookies = true } : { cookies ?: boolean } = {} ) {
-	const shared = process.env.TENANCY === 'shared'
 	const social = socialProviders()
 
 	return betterAuth( {
 		appName : APP.name,
 		secret  : secret(),
-		baseURL : shared ? { allowedHosts: [ '*' ], protocol: 'auto' } : process.env.BETTER_AUTH_URL,
-		database: prismaAdapter( authDb, { provider: 'postgresql' } ),
+		baseURL : process.env.BETTER_AUTH_URL,
+		database: prismaAdapter( db, { provider: 'postgresql' } ),
 		// The uploaded avatar ( src/lib/server/avatars.ts ) rides on the session's user, so
 		// pages show it without a query of their own. Never set through better-auth.
 		user    : { additionalFields: { avatarId: { type: 'string', required: false, input: false } } },
@@ -204,7 +160,7 @@ export function createAuth( { cookies = true } : { cookies ?: boolean } = {} ) {
 		// Sign-in throttle and captcha ( src/lib/server/sign-in-guard.ts ). Hooks run for the
 		// form actions' auth.api calls as well as /api/auth/*.
 		hooks: { before: beforeAuth, after: afterAuth },
-		// Per-IP budgets on /api/auth/*, stored per tenant. On in production only ( better-auth's
+		// Per-IP budgets on /api/auth/*, stored in the database. On in production only ( better-auth's
 		// default ). Form actions call auth.api directly and skip it: the sign-in guard covers them.
 		rateLimit: {
 			storage    : 'database',

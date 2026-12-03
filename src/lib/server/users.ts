@@ -10,7 +10,7 @@ import { sendMail } from '#lib/server/mail/gate.js'
 import { appUrl } from '#lib/server/url.js'
 import type { NewUser, UserChange, UserRow } from '#lib/users.js'
 
-// The current tenant's users ( RLS scopes `db` ), for the Users table.
+// The workspace's users, for the Users table.
 const USERS : ListSpec = {
 	search: [ 'name', 'email' ],
 	facets: {
@@ -44,7 +44,7 @@ type Auth = ReturnType<typeof createAuth>
 
 /* ―― » Changes go through better-auth's admin API: it hashes passwords, ends a banned user's
         sessions, and checks the caller's permission itself. The one rule added here — never
-        on your own account — is what keeps a tenant from locking itself out: the acting
+        on your own account — is what keeps the workspace from locking itself out: the acting
         admin always remains.
         ponytail: assumes only admins manage users; if another role gets user permissions,
         also refuse to demote / ban / delete the last admin. */

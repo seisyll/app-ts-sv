@@ -7,9 +7,8 @@ import { m } from '#lib/paraglide/messages.js'
         a language without it falls back to English. Only this list reaches the browser — the
         text is rendered on the server ( src/lib/server/help.ts ) and fetched when opened.
 
-        `module`: the article is about that module, so it's hidden where the module is off
-        ( in this build, or for this workspace ). Adding one: a file in each language and an
-        entry here. */
+        `module`: the article is about that module, so it's hidden in a build without it.
+        Adding one: a file in each language and an entry here. */
 export const HELP_CATEGORIES = {
 	people  : m.help_category_people,
 	settings: m.help_category_settings,
@@ -26,7 +25,7 @@ export const HELP_ARTICLES : readonly HelpEntry[] = [
 	{ id: 'sign-in-protection', category: 'security', module: 'captcha' }
 ]
 
-// Built, and on where we are ( `active`: the workspace's modules; omitted, the build's ).
+// Built and on ( `active`: the modules that are on; omitted, the build's ).
 export const helpAvailable = ( entry : HelpEntry | undefined, active ?: readonly string[] ) : entry is HelpEntry =>
 	!!entry && ( !entry.module || ( active ? active.includes( entry.module ) : true ) )
 

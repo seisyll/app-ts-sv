@@ -1,5 +1,4 @@
-// The last run of each scheduled job ( src/lib/server/jobs ). The deployment's, not a
-// workspace's: a job goes through every workspace in turn.
+// The last run of each scheduled job ( src/lib/server/jobs ): the deployment's bookkeeping.
 model JobRun {
   name       String    @id
   startedAt  DateTime  @map("started_at") @db.Timestamptz

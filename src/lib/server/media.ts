@@ -7,15 +7,14 @@ import sharp from 'sharp'
 import type { Paged, PageQuery } from '#lib/components/data-table/index.js'
 import { IMAGE_EDGE, MAX_BYTES, MEDIUM_EDGE, mediaUrl, THUMB_EDGE, type MediaKind, type MediaRow, type MediaVariant } from '#lib/media.js'
 import { m } from '#lib/paraglide/messages.js'
-import { currentTenant, db, tenantTransaction } from '#lib/server/db/index.js'
+import { db } from '#lib/server/db/index.js'
 import { listArgs, type ListSpec } from '#lib/server/list.js'
 import { ensureRoom } from '#lib/server/storage.js'
 
 /* ―― » Uploads on disk ( from the fundraiser app's /api/upload, with billing-app's ADR 0011
-        rules ). Files live at UPLOAD_ROOT/<tenant>/<yyyy>/<mm>/<id>[-medium|-thumb].<ext>:
+        rules ). Files live at UPLOAD_ROOT/<yyyy>/<mm>/<id>[-medium|-thumb].<ext>:
           • named by the database id — nothing a client sends ever reaches a path;
-          • read only through readMedia(), which finds the row first, so RLS decides who
-            can fetch a file, exactly as it decides who can see the row;
+          • read only through readMedia(), which finds the row first: no row, no file;
           • typed by their magic bytes — the client's Content-Type and file name decide
             nothing. The allow-list is binary signatures, so SVG and HTML ( text ) can't
             match it: that is the XSS door closed by construction, not by a blocklist.
@@ -103,13 +102,13 @@ const EXTENSION : Record<string, string> = { 'image/webp': 'webp', 'application/
 export const downloadName = ( name : string, mime : string ) : string => `${ name.replace( /\.[^.]*$/, '' ) || 'file' }.${ EXTENSION[ mime ] ?? 'bin' }`
 
 // Where a file lives. `id` is a database uuid, checked again here so nothing else can.
-export function mediaPath( tenantId : string, id : string, createdAt : Date, mime : string, variant ?: MediaVariant ) : string {
-	if ( !/^[0-9a-f-]{36}$/.test( id ) || !/^[0-9a-f-]{36}$/.test( tenantId ) )
+export function mediaPath( id : string, createdAt : Date, mime : string, variant ?: MediaVariant ) : string {
+	if ( !/^[0-9a-f-]{36}$/.test( id ) )
 		throw new Error( 'mediaPath: not a uuid' )
 
 	const month = createdAt.toISOString().slice( 0, 7 ).replace( '-', path.sep )
 
-	return path.join( uploadRoot(), tenantId, month, `${ id }${ variant ? `-${ variant }` : '' }.${ EXTENSION[ mime ] ?? 'bin' }` )
+	return path.join( uploadRoot(), month, `${ id }${ variant ? `-${ variant }` : '' }.${ EXTENSION[ mime ] ?? 'bin' }` )
 }
 
 // Display names only: no directories, no control characters, a sane length.
@@ -147,25 +146,24 @@ export async function saveMedia( file : File, uploaderId : string ) : Promise<Me
 		: undefined
 	const stored = image?.full ?? bytes
 	const mime = image ? 'image/webp' : sniffed.mime
-	const { id: tenantId } = await currentTenant()
 
 	// Measured as stored: a photo that shrank to WebP counts as what it became.
 	await ensureRoom( file.name, stored.byteLength )
 
-	const media = await tenantTransaction( async( tx ) => {
+	const media = await db.$transaction( async( tx ) => {
 		const row = await tx.media.create( {
 			data  : { kind: sniffed.kind, name: cleanName( file.name ), mime, size: stored.byteLength, width: image?.width, height: image?.height, uploaderId },
 			select: SELECT
 		} )
-		const full = mediaPath( tenantId, row.id, row.createdAt, mime )
+		const full = mediaPath( row.id, row.createdAt, mime )
 
 		await mkdir( path.dirname( full ), { recursive: true } )
 		await writeFile( full, stored )
 
 		if ( image )
 			await Promise.all( [
-				writeFile( mediaPath( tenantId, row.id, row.createdAt, mime, 'medium' ), image.medium ),
-				writeFile( mediaPath( tenantId, row.id, row.createdAt, mime, 'thumb' ), image.thumb )
+				writeFile( mediaPath( row.id, row.createdAt, mime, 'medium' ), image.medium ),
+				writeFile( mediaPath( row.id, row.createdAt, mime, 'thumb' ), image.thumb )
 			] )
 
 		return row
@@ -192,22 +190,22 @@ export async function listMedia( query : PageQuery ) : Promise<Paged<MediaRow>> 
 	return { rows: rows.map( toRow ), total }
 }
 
-// A file to send, or null when this tenant has no such media ( RLS hides other tenants' ).
+// A file to send, or null when there's no such media.
 // Whether the caller may have it is the route's call: `public`, or a member's session.
 export async function readMedia( id : string, variant ?: MediaVariant ) {
-	const media = await db.media.findUnique( { where: { id }, select: { tenantId: true, kind: true, name: true, mime: true, public: true, createdAt: true } } )
+	const media = await db.media.findUnique( { where: { id }, select: { kind: true, name: true, mime: true, public: true, createdAt: true } } )
 
 	if ( !media || ( variant && media.kind !== 'image' ) )
 		return null
 
 	const sizeOf = ( file : string ) => stat( file ).then( ( info ) => info.size, () => null )
-	let file = mediaPath( media.tenantId, id, media.createdAt, media.mime, variant )
+	let file = mediaPath( id, media.createdAt, media.mime, variant )
 	// A row whose file is gone ( a lost volume ) answers like a missing one, not a broken stream.
 	let size = await sizeOf( file )
 
 	// Stored before there were medium copies.
 	if ( size === null && variant === 'medium' ) {
-		file = mediaPath( media.tenantId, id, media.createdAt, media.mime )
+		file = mediaPath( id, media.createdAt, media.mime )
 		size = await sizeOf( file )
 	}
 
@@ -217,7 +215,7 @@ export async function readMedia( id : string, variant ?: MediaVariant ) {
 	return { ...media, size, body: () => Readable.toWeb( createReadStream( file ) ) as ReadableStream }
 }
 
-// Public or private again. Null when this tenant has no such media.
+// Public or private again. Null when there's no such media.
 export async function setMediaPublic( id : string, value : boolean ) : Promise<MediaRow | null> {
 	if ( !await db.media.findUnique( { where: { id }, select: { id: true } } ) )
 		return null
@@ -225,11 +223,10 @@ export async function setMediaPublic( id : string, value : boolean ) : Promise<M
 	return toRow( await db.media.update( { where: { id }, data: { public: value }, select: SELECT } ) )
 }
 
-// The row first ( RLS: only this tenant's ), then its files. A file that fails to go is
-// left behind rather than resurrecting the row. Answers the file's name, or null when this
-// tenant has no such media.
+// The row first, then its files. A file that fails to go is left behind rather than
+// resurrecting the row. Answers the file's name, or null when there's no such media.
 export async function deleteMedia( id : string ) : Promise<string | null> {
-	const media = await db.media.findUnique( { where: { id }, select: { tenantId: true, kind: true, name: true, mime: true, createdAt: true } } )
+	const media = await db.media.findUnique( { where: { id }, select: { kind: true, name: true, mime: true, createdAt: true } } )
 
 	if ( !media )
 		return null
@@ -237,7 +234,7 @@ export async function deleteMedia( id : string ) : Promise<string | null> {
 	await db.media.delete( { where: { id } } )
 
 	const variants : ( MediaVariant | undefined )[] = media.kind === 'image' ? [ undefined, 'medium', 'thumb' ] : [ undefined ]
-	const files = variants.map( ( variant ) => mediaPath( media.tenantId, id, media.createdAt, media.mime, variant ) )
+	const files = variants.map( ( variant ) => mediaPath( id, media.createdAt, media.mime, variant ) )
 
 	await Promise.all( files.map( ( file ) => rm( file, { force: true } ) ) )
 

@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js'
-import { db, eachTenant } from '#lib/server/db/index.js'
+import { db } from '#lib/server/db/index.js'
 import { purgeSignIns } from '#lib/server/sign-ins.js'
 
 export type Job = {
@@ -23,7 +23,7 @@ export const JOBS : Job[] = [
 		name    : 'auth.expired',
 		label   : m.job_auth_expired,
 		schedule: '43 * * * *',
-		run     : () => eachTenant( async() => {
+		run     : async() => {
 			const now = new Date()
 			const [ sessions, tokens ] = await Promise.all( [
 				db.session.deleteMany( { where: { expiresAt: { lt: now } } } ),
@@ -31,12 +31,12 @@ export const JOBS : Job[] = [
 			] )
 
 			return sessions.count + tokens.count
-		} )
+		}
 	},
 	...( MODULES.signins ? [ {
 		name    : 'signins.purge',
 		label   : m.job_signins_purge,
 		schedule: '17 3 * * *',
-		run     : () => eachTenant( () => purgeSignIns() )
+		run     : () => purgeSignIns()
 	} ] : [] )
 ]

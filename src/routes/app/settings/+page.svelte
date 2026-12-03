@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.app_nav_settings()} · {data.tenant.name}</title>
+	<title>{m.app_nav_settings()} · {data.workspace.name}</title>
 </svelte:head>
 
 <div class="flex flex-col gap-1">
@@ -20,12 +20,10 @@
 
 <Card.Root class="max-w-xl">
 	<Card.Header>
-		<Card.Title>{data.tenant.name}</Card.Title>
+		<Card.Title>{data.workspace.name}</Card.Title>
 	</Card.Header>
 	<Card.Content>
 		<dl class="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm">
-			<dt class="text-muted-foreground">{m.app_settings_tenancy()}</dt>
-			<dd><Badge variant="secondary">{data.tenancy}</Badge></dd>
 			<dt class="text-muted-foreground">{m.app_settings_signup()}</dt>
 			<dd><Badge variant={data.signUp ? 'default' : 'outline'}>{data.signUp ? m.app_on() : m.app_off()}</Badge></dd>
 		</dl>
@@ -44,8 +42,6 @@
 				<dd>
 					{#if module.state === 'on'}
 						<Badge>{m.app_on()}</Badge>
-					{:else if module.state === 'off'}
-						<Badge variant="outline">{m.modules_off_here()}</Badge>
 					{:else}
 						<Badge variant="secondary">{m.modules_absent()}</Badge>
 					{/if}

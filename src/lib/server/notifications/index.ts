@@ -2,7 +2,7 @@ import * as v from 'valibot'
 import type { Prisma } from '#lib/server/db/generated/client.js'
 import type { RoleName } from '#lib/permissions.js'
 import type { NotificationItem, NotificationPage } from '#lib/notifications.js'
-import { db, tenantTransaction } from '#lib/server/db/index.js'
+import { db } from '#lib/server/db/index.js'
 import { log } from '#lib/server/log.js'
 import { mailReady, sendMail } from '#lib/server/mail/gate.js'
 import { moduleActive } from '#lib/server/modules.js'
@@ -21,12 +21,12 @@ type Audience = {
 }
 
 /* ―― » Send a notification ( the fundraiser app's emit ): ONE event row, one recipient row
-        per reader — the audience resolved in the current workspace, minus anyone who turned
-        the type off — and an email to each reader who wants one. Best effort by design: it
-        never throws, so a notification failing can never fail the action that triggered
-        it. It logs instead. The inbox is read by polling. */
+        per reader — the audience resolved, minus anyone who turned the type off — and an
+        email to each reader who wants one. Best effort by design: it never throws, so a
+        notification failing can never fail the action that triggered it. It logs instead.
+        The inbox is read by polling. */
 export async function notify<T extends NotificationType>( { type, params, to } : { type : T, params : NotificationParams<T>, to : Audience } ) : Promise<void> {
-	// Without the module ( this build, or this workspace ) there is nobody to tell.
+	// Without the module in this build there is nobody to tell.
 	if ( !MODULES.notifications )
 		return
 
@@ -60,8 +60,7 @@ export async function notify<T extends NotificationType>( { type, params, to } :
 		if ( !ids.size )
 			return
 
-		// Only users this workspace can see ( RLS ): an id from elsewhere, or a deleted user,
-		// gets nothing — foreign keys alone would let a row point across tenants.
+		// Only users that still exist: a deleted one gets nothing, and can't fail the insert.
 		const [ visible, stored ] = await Promise.all( [
 			db.user.findMany( { where: { id: { in: [ ...ids ] } }, select: { id: true, name: true, email: true } } ),
 			db.notificationPreference.findMany( { where: { type, userId: { in: [ ...ids ] } }, select: { userId: true, enabled: true, email: true } } )
@@ -76,7 +75,7 @@ export async function notify<T extends NotificationType>( { type, params, to } :
 		if ( !inApp.length )
 			return
 
-		await tenantTransaction( async( tx ) => {
+		await db.$transaction( async( tx ) => {
 			const event = await tx.notificationEvent.create( { data: { type, params: parsed.output as Prisma.InputJsonValue }, select: { id: true } } )
 
 			await tx.notificationRecipient.createMany( { data: inApp.map( ( user ) => ( { eventId: event.id, userId: user.id } ) ), skipDuplicates: true } )
@@ -164,7 +163,7 @@ export type NotificationChoice = { enabled : boolean, email ?: boolean }
 export async function setPreferences( userId : string, preferences : Record<string, NotificationChoice> ) : Promise<void> {
 	const known = Object.entries( preferences ).filter( ( [ type ] ) => isNotificationType( type ) )
 
-	await tenantTransaction( async( tx ) => {
+	await db.$transaction( async( tx ) => {
 		for ( const [ type, { enabled, email } ] of known )
 			await tx.notificationPreference.upsert( { where: { userId_type: { userId, type } }, create: { userId, type, enabled, email }, update: { enabled, email } } )
 	} )

@@ -5,7 +5,6 @@
 // trail is worded in each reader's language ( src/lib/audit.ts ).
 model AuditLog {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId  String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
   at        DateTime @default(now()) @db.Timestamptz
   actorId   String?  @map("actor_id") @db.Uuid
   actorName String   @map("actor_name")
@@ -18,10 +17,9 @@ model AuditLog {
   changes   Json?
   ip        String?
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  actor  User?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
-  @@index([tenantId, at])
-  @@index([tenantId, action])
+  @@index([at])
+  @@index([action])
   @@map("audit_logs")
 }

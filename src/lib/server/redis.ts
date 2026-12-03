@@ -1,5 +1,4 @@
 import { Redis } from 'ioredis'
-import { currentTenant } from '#lib/server/db/index.js'
 import { log } from '#lib/server/log.js'
 
 /* ―― » Redis ( the fundraiser app's client ), optional infrastructure: with REDIS_URL set the
@@ -46,8 +45,8 @@ const online = () => {
 // Connected right now ( for a status line; the helpers check for themselves ).
 export const redisReady = () : boolean => online() !== null
 
-// Keys of the current workspace: one tenant's counters never touch another's.
-export const tenantKey = async( ...parts : string[] ) => `t:${ ( await currentTenant() ).id }:${ parts.join( ':' ) }`
+// A key from its parts: redisKey( 'sign-in', 'account', email ).
+export const redisKey = ( ...parts : string[] ) => parts.join( ':' )
 
 export type Window = { count : number, ttlMs : number }
 
@@ -88,7 +87,7 @@ export async function clear( key : string ) : Promise<void> {
 }
 
 /* ―― » A budget per key and window ( the fundraiser app's RateLimit ), for public endpoints
-        with no account to key on: rateLimit( await tenantKey( 'contact', ip ), 5, 60_000 ).
+        with no account to key on: rateLimit( redisKey( 'contact', ip ), 5, 60_000 ).
         Allowed when Redis is away. */
 export async function rateLimit( key : string, limit : number, windowMs : number ) : Promise<{ allowed : boolean, retryAfterMs : number }> {
 	const window = await hit( key, windowMs )

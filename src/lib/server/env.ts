@@ -14,9 +14,7 @@ export function envProblems( env : Record<string, string | undefined>, productio
 	const problems : string[] = []
 	const need = ( ok : boolean, line : string ) => ok || problems.push( line )
 	const url = ( value : string | undefined ) => !!value && URL.canParse( value )
-	const shared = env.TENANCY === 'shared'
 
-	need( !env.TENANCY || [ 'single', 'shared' ].includes( env.TENANCY ), `TENANCY: "single" or "shared", not "${ env.TENANCY }"` )
 	need( !!env.DATABASE_URL, 'DATABASE_URL: required — the app_rls connection ( .env.example )' )
 	need( ( env.BETTER_AUTH_SECRET ?? '' ).length >= 32, 'BETTER_AUTH_SECRET: at least 32 characters ( openssl rand -base64 32 )' )
 	need( !env.REDIS_URL || /^rediss?:\/\//.test( env.REDIS_URL ), 'REDIS_URL: a redis:// or rediss:// URL, or unset' )
@@ -26,9 +24,8 @@ export function envProblems( env : Record<string, string | undefined>, productio
 		need( !env[ id ] === !env[ secret ], `${ id } / ${ secret }: set both, or neither — one alone leaves the provider off` )
 
 	if ( production ) {
-		need( shared || url( env.BETTER_AUTH_URL ), 'BETTER_AUTH_URL: the site\'s public URL ( https://… ), required in single tenancy' )
-		need( !shared || ( !!env.APP_DOMAIN && env.APP_DOMAIN !== 'localhost' ), 'APP_DOMAIN: the domain workspaces are subdomains of, required in shared tenancy' )
-		need( !env.DATABASE_URL?.includes( '//postgres:' ), 'DATABASE_URL: connects as postgres — the app must use app_rls, or row-level security is off' )
+		need( url( env.BETTER_AUTH_URL ), 'BETTER_AUTH_URL: the site\'s public URL ( https://… )' )
+		need( !env.DATABASE_URL?.includes( '//postgres:' ), 'DATABASE_URL: connects as postgres — the app must use app_rls, or its grants mean nothing' )
 	}
 
 	return problems

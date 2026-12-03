@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.appearance_title()} · {data.tenant.name}</title>
+	<title>{m.appearance_title()} · {data.workspace.name}</title>
 </svelte:head>
 
 <div class="flex flex-col gap-1">
@@ -84,13 +84,13 @@
 				<div class="flex flex-col gap-3 sm:w-64">
 					<p class="text-xs font-medium text-muted-foreground">{m.brand_preview_sidebar()}</p>
 					<div class="flex items-center gap-2 rounded-lg border bg-sidebar p-2 text-sm text-sidebar-foreground">
-						<BrandMark name={data.tenant.name} {logo} />
-						<span class="truncate font-medium">{data.tenant.name}</span>
+						<BrandMark name={data.workspace.name} {logo} />
+						<span class="truncate font-medium">{data.workspace.name}</span>
 					</div>
 					<p class="text-xs font-medium text-muted-foreground">{m.brand_preview_site()}</p>
 					<div class="flex h-14 items-center gap-2.5 rounded-lg border bg-background px-3">
 						{#if logo}<img src={logo} alt="" class="h-8 w-auto max-w-40 object-contain" />{/if}
-						<span class="truncate font-semibold tracking-tight">{data.tenant.name}</span>
+						<span class="truncate font-semibold tracking-tight">{data.workspace.name}</span>
 					</div>
 				</div>
 			</Card.Content>
@@ -107,7 +107,7 @@
 					{#if $errors.favicon}<p class="text-sm text-destructive">{$errors.favicon[ 0 ]}</p>{/if}
 				</div>
 				<div class="sm:w-64">
-					<FaviconPreview icon={favicon} title={data.tenant.name} />
+					<FaviconPreview icon={favicon} title={data.workspace.name} />
 				</div>
 			</Card.Content>
 			<Card.Footer>

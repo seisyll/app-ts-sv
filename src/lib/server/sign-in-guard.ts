@@ -3,7 +3,7 @@ import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
 import type { CaptchaWidgetConfig } from '#lib/captcha.js'
 import { m } from '#lib/paraglide/messages.js'
 import { activeCaptcha, verifyCaptcha, type ActiveCaptcha } from '#lib/server/captcha.js'
-import { clear, hit, peek, rateLimit, tenantKey } from '#lib/server/redis.js'
+import { clear, hit, peek, rateLimit, redisKey } from '#lib/server/redis.js'
 import { recordSignIn } from '#lib/server/sign-ins.js'
 
 /* ―― » Sign-in protection, in layers ( the fundraiser app's TRUST.md ):
@@ -39,8 +39,8 @@ const BUDGET : Record<string, number> = { '/sign-up/email': 5, '/request-passwor
 
 const sleep = ( ms : number ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) )
 const normalise = ( email : unknown ) => ( typeof email === 'string' ? email.trim().toLowerCase() : '' )
-const accountKey = ( email : string ) => tenantKey( 'sign-in', 'account', email )
-const addressKey = ( ip : string ) => tenantKey( 'sign-in', 'address', ip )
+const accountKey = ( email : string ) => redisKey( 'sign-in', 'account', email )
+const addressKey = ( ip : string ) => redisKey( 'sign-in', 'address', ip )
 
 const tooMany = ( retryAfterMs : number ) => new APIError( 'TOO_MANY_REQUESTS', {
 	message: m.auth_locked( { minutes: Math.max( 1, Math.ceil( retryAfterMs / 60_000 ) ) } ),
@@ -50,8 +50,8 @@ const tooMany = ( retryAfterMs : number ) => new APIError( 'TOO_MANY_REQUESTS', 
 // Failed sign-ins so far for this email and this address ( zero without Redis ).
 async function failures( email : string, ip : string | null ) {
 	const [ account, address ] = await Promise.all( [
-		email ? peek( await accountKey( email ) ) : null,
-		ip ? peek( await addressKey( ip ) ) : null
+		email ? peek( accountKey( email ) ) : null,
+		ip ? peek( addressKey( ip ) ) : null
 	] )
 
 	return { account: account ?? { count: 0, ttlMs: 0 }, address: address ?? { count: 0, ttlMs: 0 } }
@@ -76,7 +76,7 @@ export const beforeAuth = createAuthMiddleware( async( ctx ) => {
 
 	if ( !signIn ) {
 		if ( ip ) {
-			const { allowed, retryAfterMs } = await rateLimit( await tenantKey( 'auth', ctx.path, ip ), BUDGET[ ctx.path ], 60_000 )
+			const { allowed, retryAfterMs } = await rateLimit( redisKey( 'auth', ctx.path, ip ), BUDGET[ ctx.path ], 60_000 )
 
 			if ( !allowed )
 				throw new APIError( 'TOO_MANY_REQUESTS', { message: m.auth_too_many() }, { 'retry-after': String( Math.ceil( retryAfterMs / 1_000 ) ) } )
@@ -136,11 +136,11 @@ export const afterAuth = createAuthMiddleware( async( ctx ) => {
 
 	if ( session ) {
 		if ( email )
-			await clear( await accountKey( email ) )
+			await clear( accountKey( email ) )
 	} else if ( outcome === 'wrong-password' ) {
 		await Promise.all( [
-			email && hit( await accountKey( email ), WINDOW_MS ),
-			ip && hit( await addressKey( ip ), WINDOW_MS )
+			email && hit( accountKey( email ), WINDOW_MS ),
+			ip && hit( addressKey( ip ), WINDOW_MS )
 		] )
 	}
 

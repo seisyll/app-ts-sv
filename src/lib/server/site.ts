@@ -1,5 +1,5 @@
 import { getLocale } from '#lib/paraglide/runtime.js'
-import { currentTenant, db } from '#lib/server/db/index.js'
+import { db, ONE_ROW } from '#lib/server/db/index.js'
 import { SITE_PAGE_KEYS, SOCIAL_NETWORK_IDS, SOCIAL_NETWORKS, type PublicSite, type SitePageKey, type SiteSettingsInput } from '#lib/site.js'
 
 // The settings form's values. No row yet: all blank.
@@ -24,7 +24,7 @@ export async function saveSiteSetting( input : SiteSettingsInput ) : Promise<voi
 		links  : Object.fromEntries( Object.entries( input.links ).filter( ( [ , href ] ) => href ) )
 	}
 
-	await db.siteSetting.upsert( { where: { tenantId: ( await currentTenant() ).id }, create: data, update: data } )
+	await db.siteSetting.upsert( { where: ONE_ROW, create: data, update: data } )
 }
 
 // Which pages this workspace has in the current language — for the settings list.
@@ -41,9 +41,9 @@ export async function publishedSitePages() : Promise<SitePageKey[]> {
 	return SITE_PAGE_KEYS.filter( ( key ) => rows.some( ( row ) => row.key === key ) )
 }
 
-/* ―― » For the public site's chrome. Like the brand, it must render with no database and no
-        tenant ( a fresh checkout, a shared deployment's bare domain ), so a failure here is
-        "nothing set" and the site shows its built-in words. */
+/* ―― » For the public site's chrome. Like the brand, it must render with no database ( a
+        fresh checkout ), so a failure here is "nothing set" and the site shows its built-in
+        words. */
 export async function loadPublicSite() : Promise<PublicSite | null> {
 	try {
 		const [ setting, pages ] = await Promise.all( [ loadSiteSetting(), MODULES.editor ? publishedSitePages() : [] ] )

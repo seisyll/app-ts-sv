@@ -1,6 +1,6 @@
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import { CAPTCHA_PROVIDER_IDS, type CaptchaProvider, type CaptchaSettingsInput, type CaptchaWidgetConfig } from '#lib/captcha.js'
-import { currentTenant, db } from '#lib/server/db/index.js'
+import { db, ONE_ROW } from '#lib/server/db/index.js'
 import { log } from '#lib/server/log.js'
 import { moduleActive } from '#lib/server/modules.js'
 
@@ -38,7 +38,7 @@ export async function saveCaptchaSettings( input : CaptchaSettingsInput ) : Prom
 		...( secret ? { secret: await symmetricEncrypt( { key: key(), data: secret } ) } : stored && stored.provider !== input.provider ? { secret: null } : {} )
 	}
 
-	await db.captchaSetting.upsert( { where: { tenantId: ( await currentTenant() ).id }, create: data, update: data } )
+	await db.captchaSetting.upsert( { where: ONE_ROW, create: data, update: data } )
 }
 
 export type ActiveCaptcha = CaptchaWidgetConfig & { secret : string, mode : 'adaptive' | 'always', triggerAfter : number }

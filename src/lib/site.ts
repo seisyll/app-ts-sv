@@ -1,8 +1,8 @@
 import * as v from 'valibot'
 import { m } from '#lib/paraglide/messages.js'
 
-/* ―― » What a workspace can say on its public site ( the fundraiser app's static pages and
-        contact links, per workspace ): a few pages written with the rich-text editor, and
+/* ―― » What the workspace can say on its public site ( the fundraiser app's static pages and
+        contact links ): a few pages written with the rich-text editor, and
         the footer's tagline, contact details and social links. Shared by the settings
         pages, the server ( src/lib/server/site.ts ) and the themes. */
 

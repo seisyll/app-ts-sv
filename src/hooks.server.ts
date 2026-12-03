@@ -8,10 +8,7 @@ import { checkEnv } from '#lib/server/env.js'
 import { startJobs } from '#lib/server/jobs/index.js'
 import { log, withLog } from '#lib/server/log.js'
 import { requireUser } from '#lib/server/guards.js'
-import { runWithTenant, type TenantRef } from '#lib/server/db/index.js'
-import { handleModules } from '#lib/server/modules.js'
 import { CLIENT_IP } from '#lib/server/sign-in-guard.js'
-import { resolveTenant } from '#lib/server/tenant.js'
 // Localised valibot messages for server-side validation ( see src/lib/validation.ts ).
 import '#lib/validation.js'
 
@@ -118,19 +115,7 @@ const handleHeaders : Handle = async( { event, resolve } ) => {
 	return response
 }
 
-// Puts the request's tenant in scope for `db`. Looked up on first use and then reused, so
-// a request that never touches the database ( the playground ) never needs one.
-const handleTenant : Handle = ( { event, resolve } ) => {
-	let pending : Promise<TenantRef> | undefined
-	const tenant = () => ( pending ??= resolveTenant( event.url ) )
-
-	event.locals.tenant = tenant
-
-	return runWithTenant( tenant, () => resolve( event ) )
-}
-
 // The signed-in session, looked up on first use. Requests to /api/auth/* go to better-auth.
-// Both run inside the tenant scope above: auth data is the tenant's.
 const handleAuth : Handle = ( { event, resolve } ) => {
 	let pending : Promise<Session | null> | undefined
 
@@ -157,4 +142,4 @@ const handleAppGuard : Handle = async( { event, resolve } ) => {
 	return resolve( event )
 }
 
-export const handle = sequence( handleLog, handleHeaders, handleLocale, handleAppearance, handleTenant, handleModules, handleAuth, handleAppGuard )
+export const handle = sequence( handleLog, handleHeaders, handleLocale, handleAppearance, handleAuth, handleAppGuard )

@@ -2,10 +2,10 @@ import { fail } from '@sveltejs/kit'
 import { message, superValidate } from 'sveltekit-superforms'
 import { valibot } from 'sveltekit-superforms/adapters'
 import { dev } from '$app/env'
+import { APP } from '#lib/config.js'
 import { mailSettingsSchema, type MailSettingsInput } from '#lib/mail.js'
 import { m } from '#lib/paraglide/messages.js'
 import { audit, changesBetween } from '#lib/server/audit.js'
-import { currentTenant } from '#lib/server/db/index.js'
 import { validateForm } from '#lib/server/forms.js'
 import { requirePermission } from '#lib/server/guards.js'
 import { customisedMailTemplates, loadMailSettings, MAIL_TEMPLATE_KEYS, MAIL_TEMPLATES, saveMailSettings, sendMail } from '#lib/server/mail/index.js'
@@ -15,8 +15,8 @@ import type { Actions, PageServerLoad } from './$types'
 export const load : PageServerLoad = async( event ) => {
 	await requirePermission( event, { settings: [ 'update' ] } )
 
-	const [ settings, customised, tenant ] = await Promise.all( [ loadMailSettings(), customisedMailTemplates(), currentTenant() ] )
-	const blank : MailSettingsInput = { host: '', port: 587, security: 'starttls', username: '', password: '', fromName: tenant.name, fromEmail: '' }
+	const [ settings, customised ] = await Promise.all( [ loadMailSettings(), customisedMailTemplates() ] )
+	const blank : MailSettingsInput = { host: '', port: 587, security: 'starttls', username: '', password: '', fromName: APP.name, fromEmail: '' }
 
 	return {
 		form       : await superValidate( settings ? { ...settings, password: '' } : blank, valibot( mailSettingsSchema ), { errors: false } ),

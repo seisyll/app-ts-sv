@@ -15,7 +15,7 @@ import {
 	type AppearanceSetting,
 	type AppearanceState
 } from '#lib/appearance.js'
-import { currentTenant, db } from '#lib/server/db/index.js'
+import { db, ONE_ROW } from '#lib/server/db/index.js'
 import { moduleActive } from '#lib/server/modules.js'
 
 /* ―― » The appearance cookie is an SSR CACHE, never the truth: <html> needs its classes in
@@ -66,9 +66,7 @@ export async function loadAppearance( userId : string ) : Promise<AppearanceStat
 }
 
 export async function saveWorkspaceAppearance( setting : AppearanceSetting ) : Promise<void> {
-	const { id } = await currentTenant()
-
-	await db.appearanceSetting.upsert( { where: { tenantId: id }, create: setting, update: setting } )
+	await db.appearanceSetting.upsert( { where: ONE_ROW, create: setting, update: setting } )
 }
 
 export async function saveUserAppearance( userId : string, override : AppearanceOverride ) : Promise<void> {

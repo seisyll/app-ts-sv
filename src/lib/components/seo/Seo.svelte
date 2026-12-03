@@ -5,8 +5,8 @@
 	        URL, Open Graph and Twitter tags, and optional JSON-LD — all in the server-rendered
 	        HTML crawlers read. Render it from a PAGE, never a layout: <svelte:head> appends, so
 	        two writers would leave two descriptions. Paths become absolute on this request's
-	        origin ( each workspace's own host, in shared tenancy ). Whether a page may be
-	        indexed at all is the server's call ( X-Robots-Tag, hooks.server.ts ). */
+	        origin. Whether a page may be indexed at all is the server's call ( X-Robots-Tag,
+	        hooks.server.ts ). */
 	let { title, description, siteName, image, imageAlt = '', type = 'website', canonical, jsonLd } : {
 		title         : string
 		description ? : string

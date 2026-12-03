@@ -8,7 +8,7 @@ async function refused( write : ( t : TestDatabase ) => Promise<unknown> ) {
 	const t = await createTestDatabase()
 
 	try {
-		await t.prisma.tenant.create( { data: { slug: 'a', name: 'A' } } )
+		await t.db.user.create( { data: { name: 'A', email: 'a@example.test' } } )
 
 		return await write( t ).then( () => null, ( caught ) => caught )
 	} finally {
@@ -18,13 +18,13 @@ async function refused( write : ( t : TestDatabase ) => Promise<unknown> ) {
 
 describe( 'Prisma errors, as the driver adapter raises them', () => {
 	it( 'knows a taken unique value', async() => {
-		const taken = await refused( ( t ) => t.prisma.tenant.create( { data: { slug: 'a', name: 'Again' } } ) )
+		const taken = await refused( ( t ) => t.db.user.create( { data: { name: 'Again', email: 'a@example.test' } } ) )
 
 		expect( [ isUniqueViolation( taken ), isForeignKeyViolation( taken ) ] ).toEqual( [ true, false ] )
 	}, 60_000 )
 
 	it( 'knows a missing parent', async() => {
-		const orphan = await refused( ( t ) => t.prisma.user.create( { data: { tenantId: crypto.randomUUID(), name: 'X', email: 'x@example.test' } } ) )
+		const orphan = await refused( ( t ) => t.db.session.create( { data: { userId: crypto.randomUUID(), token: 'x', expiresAt: new Date() } } ) )
 
 		expect( [ isUniqueViolation( orphan ), isForeignKeyViolation( orphan ) ] ).toEqual( [ false, true ] )
 	}, 60_000 )

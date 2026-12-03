@@ -33,7 +33,7 @@
 	const { form: values, errors, tainted, submitting, enhance } = form
 	const shown = ( messages ?: string[] ) => messages?.map( ( text ) => ( { message: text } ) )
 
-	// The picker is the media library's: that module on, in this build and for this workspace.
+	// The picker is the media library's: only with that module in the build.
 	const images = $derived( MODULES.media && data.modules.includes( 'media' ) )
 
 	const dirty = $derived( form.isTainted( $tainted ) )
@@ -41,7 +41,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.label} · {m.mail_title()} · {data.tenant.name}</title>
+	<title>{data.label} · {m.mail_title()} · {data.workspace.name}</title>
 </svelte:head>
 
 <div class="flex flex-col gap-3">

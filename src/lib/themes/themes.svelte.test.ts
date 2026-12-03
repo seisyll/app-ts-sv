@@ -54,7 +54,7 @@ describe.each( themes.map( ( theme ) => [ theme.id, theme ] as const ) )( 'theme
 			expect( container.querySelector( `#${ id }` ), `#${ id }` ).not.toBeNull()
 
 		await expect.element( page.getByText( '$29' ) ).toBeInTheDocument()
-		await expect.element( page.getByText( 'Teams & workspaces' ) ).toBeInTheDocument()
+		await expect.element( page.getByText( 'Teams & invitations' ) ).toBeInTheDocument()
 		await expect.element( page.getByText( 'Maya Chen' ) ).toBeInTheDocument()
 	} )
 

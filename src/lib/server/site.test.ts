@@ -1,6 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RichText } from '#lib/editor/schema.js'
-import type { TenantRef } from '#lib/server/db/index.js'
 import type { SiteSettingsInput } from '#lib/site.js'
 import { createTestDatabase, type TestDatabase } from '#lib/test/database.js'
 
@@ -11,27 +10,18 @@ const doc = ( text : string, src ?: string ) : RichText => ( {
 
 const blank = { x: '', facebook: '', instagram: '', linkedin: '', youtube: '', whatsapp: '', github: '' }
 
-// The public site's details and pages on the tenant-scoped database ( PGlite, real
-// migrations, as the app's RLS role ).
+// The public site's details and pages ( PGlite, real migrations, as the app's role ).
 describe( 'site', () => {
 	let t : TestDatabase
-	let a : TenantRef
-	let b : TenantRef
 	let site : typeof import( './site' )
 	let pages : typeof import( './site-pages' )
 	// The runtime site.ts sees: the test database resets the module registry.
 	let runtime : typeof import( '#lib/paraglide/runtime.js' )
-	const ids : Record<string, string> = {}
+	let image : string
 
 	beforeAll( async() => {
 		t = await createTestDatabase()
-		a = await t.prisma.tenant.create( { data: { slug: 'a', name: 'Acme' } } )
-		b = await t.prisma.tenant.create( { data: { slug: 'b', name: 'Bravo' } } )
-
-		const media = ( tenantId : string ) => t.prisma.media.create( { data: { tenantId, kind: 'image', name: 'x', mime: 'image/webp', size: 1 } } ).then( ( row ) => row.id )
-
-		ids.ours = await media( a.id )
-		ids.theirs = await media( b.id )
+		image = ( await t.db.media.create( { data: { kind: 'image', name: 'x', mime: 'image/webp', size: 1 } } ) ).id
 		await t.asApp()
 
 		site = await import( './site' )
@@ -43,60 +33,56 @@ describe( 'site', () => {
 		await t?.close()
 	} )
 
-	const inA = <T>( fn : () => Promise<T> ) => t.runWithTenant( a, fn )
-	const inB = <T>( fn : () => Promise<T> ) => t.runWithTenant( b, fn )
-
-	it( 'saves the footer\'s details with blanks as nothing, for this workspace only', async() => {
+	it( 'saves the footer\'s details with blanks as nothing', async() => {
 		const input : SiteSettingsInput = { tagline: 'Tools for makers', email: 'hi@acme.test', phone: '', links: { ...blank, github: 'https://github.com/acme' } }
 
-		await inA( () => site.saveSiteSetting( input ) )
+		await site.saveSiteSetting( input )
 
-		expect( await inA( () => site.loadSiteSetting() ) ).toEqual( input )
-		expect( await inA( () => t.db.siteSetting.findFirst( { select: { phone: true, links: true } } ) ) ).toEqual( { phone: null, links: { github: 'https://github.com/acme' } } )
-		expect( await inB( () => site.loadSiteSetting() ) ).toEqual( { tagline: '', email: '', phone: '', links: blank } )
+		expect( await site.loadSiteSetting() ).toEqual( input )
+		expect( await t.db.siteSetting.findFirst( { select: { phone: true, links: true } } ) ).toEqual( { phone: null, links: { github: 'https://github.com/acme' } } )
 	} )
 
-	it( 'publishes a page, its own images with it, and nobody else\'s', async() => {
-		const body = doc( 'We keep your data safe.', `/media/${ ids.ours }` )
+	it( 'publishes a page, its images with it', async() => {
+		const body = doc( 'We keep your data safe.', `/media/${ image }` )
 
-		expect( await inA( () => pages.saveSitePage( 'privacy', body ) ) ).toBe( 'saved' )
-		expect( await inA( () => pages.saveSitePage( 'terms', doc( 'Be nice.', `/media/${ ids.theirs }/thumb` ) ) ) ).toBe( 'saved' )
+		expect( await pages.saveSitePage( 'privacy', body ) ).toBe( 'saved' )
+		expect( await pages.saveSitePage( 'terms', doc( 'Be nice.', `/media/${ image }/thumb` ) ) ).toBe( 'saved' )
 
-		const shared = ( fn : typeof inA ) => fn( () => t.db.media.findMany( { where: { public: true }, select: { id: true } } ) ).then( ( rows ) => rows.map( ( row ) => row.id ) )
+		const shared = await t.db.media.findMany( { where: { public: true }, select: { id: true } } )
 
-		expect( await shared( inA ) ).toEqual( [ ids.ours ] )
-		expect( await shared( inB ) ).toEqual( [] )
-		expect( await inA( () => pages.loadSitePage( 'privacy' ) ) ).toMatchObject( body )
-		expect( await inB( () => pages.loadSitePage( 'privacy' ) ) ).toBeNull()
+		expect( shared.map( ( row ) => row.id ) ).toEqual( [ image ] )
+		expect( await pages.loadSitePage( 'privacy' ) ).toMatchObject( body )
 	} )
 
 	it( 'reads a page in the visitor\'s language, else another one', async() => {
 		const english = runtime.getLocale
 
 		runtime.overwriteGetLocale( () => 'id' )
-		await inA( () => pages.saveSitePage( 'privacy', doc( 'Data Anda aman.' ) ) )
+		await pages.saveSitePage( 'privacy', doc( 'Data Anda aman.' ) )
 		runtime.overwriteGetLocale( english )
 
 		// Stored documents come back normalised ( every attribute spelled out ), hence toMatchObject.
-		expect( await inA( () => pages.loadSitePage( 'privacy', 'id' ) ) ).toMatchObject( doc( 'Data Anda aman.' ) )
-		expect( await inA( () => pages.loadSitePage( 'privacy', 'en' ) ) ).toMatchObject( doc( 'We keep your data safe.', `/media/${ ids.ours }` ) )
-		expect( await inA( () => pages.loadSitePage( 'terms', 'id' ) ) ).toMatchObject( doc( 'Be nice.', `/media/${ ids.theirs }/thumb` ) )
-		expect( await inA( () => pages.loadSitePageDraft( 'terms' ) ) ).not.toBeNull()
+		expect( await pages.loadSitePage( 'privacy', 'id' ) ).toMatchObject( doc( 'Data Anda aman.' ) )
+		expect( await pages.loadSitePage( 'privacy', 'en' ) ).toMatchObject( doc( 'We keep your data safe.', `/media/${ image }` ) )
+		expect( await pages.loadSitePage( 'terms', 'id' ) ).toMatchObject( doc( 'Be nice.', `/media/${ image }/thumb` ) )
+		expect( await pages.loadSitePageDraft( 'terms' ) ).not.toBeNull()
 	} )
 
 	it( 'takes a page down when it is saved empty', async() => {
-		expect( await inA( () => pages.saveSitePage( 'terms', { type: 'doc', content: [ { type: 'paragraph' } ] } ) ) ).toBe( 'removed' )
-		expect( await inA( () => site.writtenSitePages() ) ).toEqual( [ 'privacy' ] )
+		expect( await pages.saveSitePage( 'terms', { type: 'doc', content: [ { type: 'paragraph' } ] } ) ).toBe( 'removed' )
+		expect( await site.writtenSitePages() ).toEqual( [ 'privacy' ] )
 	} )
 
-	it( 'hands the public site its details and pages, or null without a workspace', async() => {
-		expect( await inA( () => site.loadPublicSite() ) ).toEqual( {
+	it( 'hands the public site its details and pages, or null without a database', async() => {
+		expect( await site.loadPublicSite() ).toEqual( {
 			tagline: 'Tools for makers',
 			email  : 'hi@acme.test',
 			phone  : null,
 			social : [ { network: 'github', label: 'GitHub', href: 'https://github.com/acme' } ],
 			pages  : [ 'privacy' ]
 		} )
+
+		vi.spyOn( t.db.siteSetting, 'findFirst' ).mockRejectedValueOnce( new Error( 'down' ) )
 		expect( await site.loadPublicSite() ).toBeNull()
 	} )
 } )

@@ -1,14 +1,13 @@
 /* ―― » Every optional module the app can ship, the single list ( the fundraiser app's
         extension registry ). Nothing else hard-codes module ids: a client config turns
-        them on ( config/clients ), the build drops what's off, and in shared tenancy each
-        workspace can switch off what the build ships ( bun run tenant:modules ).
+        them on ( config/clients ) and the build drops what's off.
 
         routes   — route ids the module OWNS ( folders under src/routes, groups included ).
                    Off at build: every file under them is replaced by a 404 stub, so the
-                   module's pages, endpoints and their imports never enter the bundle. Off
-                   for a workspace: hooks.server.ts answers 404 there. Code elsewhere that
-                   merely uses a module guards itself with `if ( MODULES.<id> )`. A route
-                   inside another module's ( the site's pages, in editor ) builds with both.
+                   module's pages, endpoints and their imports never enter the bundle. Code
+                   elsewhere that merely uses a module guards itself with
+                   `if ( MODULES.<id> )`. A route inside another module's ( the site's
+                   pages, in editor ) builds with both.
         requires — modules it can't work without; a config that breaks this fails loudly.
         whenOff  — where its routes send people instead of a 404.
 
@@ -34,7 +33,7 @@ export const MODULES_REGISTRY = {
 		routes     : [ '/app/users', '/api/users' ]
 	},
 	appearance: {
-		description: 'Palette, component style and radius, per workspace and per person; the workspace logo and favicon ( with media )',
+		description: 'Palette, component style and radius, for the workspace and per person; the workspace logo and favicon ( with media )',
 		routes     : [ '/app/settings/appearance', '/api/appearance', '/(dev)/hello/brand' ]
 	},
 	media: {
@@ -58,7 +57,7 @@ export const MODULES_REGISTRY = {
 		routes     : [ '/app/settings/sign-ins', '/api/sign-ins', '/(dev)/hello/sign-ins' ]
 	},
 	captcha: {
-		description: 'A captcha on sign-in ( after failed attempts, or always ), sign-up and forgot-password, set per workspace',
+		description: 'A captcha on sign-in ( after failed attempts, or always ), sign-up and forgot-password, set in Settings',
 		routes     : [ '/app/settings/security', '/(dev)/hello/captcha' ]
 	},
 	social: {
@@ -91,23 +90,3 @@ export const routeIsUnder = ( routeId : string, owned : string ) : boolean => ro
 // The module that owns a route, if any.
 export const routeOwner = ( routeId : string | null | undefined ) : ModuleId | undefined =>
 	routeId ? MODULE_IDS.find( ( id ) => moduleDefinition( id ).routes.some( ( owned ) => routeIsUnder( routeId, owned ) ) ) : undefined
-
-/* ―― » A set of modules with every one whose requirements are missing taken out — again
-        until nothing changes, since dropping one can break another. */
-export function withRequirements( on : Iterable<ModuleId> ) : Set<ModuleId> {
-	const kept = new Set( on )
-	let changed = true
-
-	while ( changed ) {
-		changed = false
-
-		for ( const id of kept ) {
-			if ( ( moduleDefinition( id ).requires ?? [] ).some( ( need ) => !kept.has( need as ModuleId ) ) ) {
-				kept.delete( id )
-				changed = true
-			}
-		}
-	}
-
-	return kept
-}

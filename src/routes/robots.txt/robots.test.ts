@@ -9,9 +9,7 @@ describe( 'robots.txt and sitemap.xml', () => {
 
 	beforeAll( async() => {
 		t = await createTestDatabase()
-		const a = await t.prisma.tenant.create( { data: { slug: 'a', name: 'A' } } )
-
-		await t.prisma.sitePage.create( { data: { tenantId: a.id, key: 'privacy', locale: 'en', body: { type: 'doc', content: [] } } } )
+		await t.db.sitePage.create( { data: { key: 'privacy', locale: 'en', body: { type: 'doc', content: [] } } } )
 		await t.asApp()
 
 		const url = new URL( 'https://acme.test/' )
@@ -19,7 +17,7 @@ describe( 'robots.txt and sitemap.xml', () => {
 		const sitemapRoute = await import( '../(site)/sitemap.xml/+server' )
 
 		robots = () => ( robotsRoute.GET as ( event : unknown ) => Response )( { url } ).text()
-		sitemap = () => t.runWithTenant( a, () => ( sitemapRoute.GET as ( event : unknown ) => Promise<Response> )( { url } ) ).then( ( response ) => response.text() )
+		sitemap = () => ( sitemapRoute.GET as ( event : unknown ) => Promise<Response> )( { url } ).then( ( response ) => response.text() )
 	}, 60_000 )
 
 	afterAll( async() => {
@@ -37,7 +35,7 @@ describe( 'robots.txt and sitemap.xml', () => {
 		delete process.env.SEO_INDEX
 	} )
 
-	it( 'lists home and the published pages of this host\'s workspace', async() => {
+	it( 'lists home and the published pages', async() => {
 		const xml = await sitemap()
 
 		expect( [ ...xml.matchAll( /<loc>([^<]+)<\/loc>/g ) ].map( ( match ) => match[ 1 ] ) ).toEqual( [ 'https://acme.test/', 'https://acme.test/privacy' ] )

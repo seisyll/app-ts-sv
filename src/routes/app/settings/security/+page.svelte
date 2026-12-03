@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.captcha_title()} · {data.tenant.name}</title>
+	<title>{m.captcha_title()} · {data.workspace.name}</title>
 </svelte:head>
 
 <div class="flex flex-col gap-1">

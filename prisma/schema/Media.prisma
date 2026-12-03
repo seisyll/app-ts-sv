@@ -1,10 +1,9 @@
 // Uploaded files ( src/lib/server/media.ts ). The bytes live on disk under UPLOAD_ROOT,
 // named by this row's id — never by anything a client sent — and served only through
-// /media/<id>, which reads this row first, so RLS decides who can fetch a file: the
-// workspace's members, or anyone on the workspace's host once `public` is set.
+// /media/<id>, which reads this row first: the workspace's members may fetch a file, and
+// anyone may once `public` is set.
 model Media {
   id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId   String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
   kind       MediaKind
   // The uploaded file's name, for display and downloads. Never a path.
   name       String
@@ -18,14 +17,13 @@ model Media {
   uploaderId String?   @map("uploader_id") @db.Uuid
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  uploader User?  @relation("uploads", fields: [uploaderId], references: [id], onDelete: SetNull)
+  uploader User? @relation("uploads", fields: [uploaderId], references: [id], onDelete: SetNull)
 
   avatarOf  User[]              @relation("avatar")
   logoOf    AppearanceSetting[] @relation("logo")
   faviconOf AppearanceSetting[] @relation("favicon")
 
-  @@index([tenantId, kind, createdAt])
+  @@index([kind, createdAt])
   @@map("media")
 }
 

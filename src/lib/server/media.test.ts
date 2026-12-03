@@ -5,7 +5,6 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PageQuery } from '#lib/components/data-table/index.js'
-import type { TenantRef } from '#lib/server/db/index.js'
 import { createTestDatabase, type TestDatabase } from '#lib/test/database.js'
 import { downloadName, inTurn, processImage, sniff } from './media'
 
@@ -99,15 +98,11 @@ describe( 'inTurn', () => {
 // Storage end to end: PGlite with the real migrations, files in a temp UPLOAD_ROOT.
 describe( 'media storage', () => {
 	let t : TestDatabase
-	let a : TenantRef
-	let b : TenantRef
 	let ada : string
 	let root : string
 	let media : typeof import( './media' )
 
 	const query = ( kind : string ) : PageQuery => ( { skip: 0, take: 10, search: '', searchBy: 'all', filters: { kind: [ kind ] } } )
-	const inA = <T>( fn : () => Promise<T> ) => t.runWithTenant( a, fn )
-	const inB = <T>( fn : () => Promise<T> ) => t.runWithTenant( b, fn )
 	const jpeg = async( width : number, height : number ) => new File( [ await sharp( { create: { width, height, channels: 3, background: '#a73' } } ).jpeg().toBuffer() ], 'photo.jpg', { type: 'image/jpeg' } )
 
 	beforeAll( async() => {
@@ -115,9 +110,7 @@ describe( 'media storage', () => {
 		process.env.UPLOAD_ROOT = root
 
 		t = await createTestDatabase()
-		a = await t.prisma.tenant.create( { data: { slug: 'a', name: 'A' } } )
-		b = await t.prisma.tenant.create( { data: { slug: 'b', name: 'B' } } )
-		ada = ( await t.prisma.user.create( { data: { tenantId: a.id, name: 'Ada', email: 'ada@example.test' } } ) ).id
+		ada = ( await t.db.user.create( { data: { name: 'Ada', email: 'ada@example.test' } } ) ).id
 		await t.asApp()
 
 		media = await import( './media' )
@@ -128,53 +121,54 @@ describe( 'media storage', () => {
 		await rm( root, { recursive: true, force: true } )
 	} )
 
-	it( 'stores an image as WebP with medium and thumbnail copies, in its tenant\'s folder', async() => {
+	it( 'stores an image as WebP with medium and thumbnail copies, in its month\'s folder', async() => {
 		const photo = await jpeg( 800, 600 )
-		const row = await inA( () => media.saveMedia( photo, ada ) )
+		const row = await media.saveMedia( photo, ada )
 
 		expect( row ).toMatchObject( { kind: 'image', name: 'photo.jpg', mime: 'image/webp', width: 800, height: 600, uploader: 'Ada', url: `/media/${ row.id }`, thumbUrl: `/media/${ row.id }/thumb` } )
 
 		const month = row.createdAt.slice( 0, 7 ).replace( '-', path.sep )
 
-		expect( ( await readdir( path.join( root, a.id, month ) ) ).sort() ).toEqual( [ `${ row.id }-medium.webp`, `${ row.id }-thumb.webp`, `${ row.id }.webp` ] )
+		expect( ( await readdir( path.join( root, month ) ) ).sort() ).toEqual( [ `${ row.id }-medium.webp`, `${ row.id }-thumb.webp`, `${ row.id }.webp` ] )
 	} )
 
 	it( 'stores a PDF as sent, and cleans the display name', async() => {
-		const row = await inA( () => media.saveMedia( new File( [ '%PDF-1.4\n%%EOF' ], '../../etc/Contract\u0007.pdf' ), ada ) )
+		const row = await media.saveMedia( new File( [ '%PDF-1.4\n%%EOF' ], '../../etc/Contract\u0007.pdf' ), ada )
 
 		expect( row ).toMatchObject( { kind: 'document', name: 'Contract.pdf', mime: 'application/pdf', size: 14, width: null } )
-		expect( ( await inA( () => media.listMedia( query( 'document' ) ) ) ).rows.map( ( item ) => item.id ) ).toEqual( [ row.id ] )
+		expect( ( await media.listMedia( query( 'document' ) ) ).rows.map( ( item ) => item.id ) ).toEqual( [ row.id ] )
 	} )
 
 	it( 'refuses what it can\'t sniff, what won\'t decode, and what is too big', async() => {
-		await expect( inA( () => media.saveMedia( new File( [ '<svg/>' ], 'x.png', { type: 'image/png' } ), ada ) ) ).rejects.toMatchObject( { status: 415 } )
-		await expect( inA( () => media.saveMedia( new File( [ new Uint8Array( [ 0xff, 0xd8, 0xff, 1, 2, 3 ] ) ], 'broken.jpg' ), ada ) ) ).rejects.toMatchObject( { status: 415 } )
-		await expect( inA( () => media.saveMedia( new File( [ '%PDF-', new Uint8Array( 11 * 1024 * 1024 ) ], 'huge.pdf' ), ada ) ) ).rejects.toMatchObject( { status: 413 } )
-		expect( ( await inA( () => media.listMedia( query( 'image' ) ) ) ).total ).toBe( 1 )
+		await expect( media.saveMedia( new File( [ '<svg/>' ], 'x.png', { type: 'image/png' } ), ada ) ).rejects.toMatchObject( { status: 415 } )
+		await expect( media.saveMedia( new File( [ new Uint8Array( [ 0xff, 0xd8, 0xff, 1, 2, 3 ] ) ], 'broken.jpg' ), ada ) ).rejects.toMatchObject( { status: 415 } )
+		await expect( media.saveMedia( new File( [ '%PDF-', new Uint8Array( 11 * 1024 * 1024 ) ], 'huge.pdf' ), ada ) ).rejects.toMatchObject( { status: 413 } )
+		expect( ( await media.listMedia( query( 'image' ) ) ).total ).toBe( 1 )
 	} )
 
 	it( 'downloads a document under the extension of what it is, whatever its name says', async() => {
-		const row = await inA( () => media.saveMedia( new File( [ '%PDF-1.4\n%%EOF' ], 'invoice.hta' ), ada ) )
+		const row = await media.saveMedia( new File( [ '%PDF-1.4\n%%EOF' ], 'invoice.hta' ), ada )
 		const { GET } = await import( '../../routes/media/[id]/[[variant]]/+server' )
-		const response = await inA( async() => GET( { params: { id: row.id }, locals: { session: async() => ( { user: { role: 'member' }, session: {} } ) } } as never ) ) as Response
+		const response = await GET( { params: { id: row.id }, locals: { session: async() => ( { user: { role: 'member' }, session: {} } ) } } as never ) as Response
 
 		expect( response.headers.get( 'content-disposition' ) ).toBe( 'attachment; filename*=UTF-8\'\'invoice.pdf' )
 		await response.body?.cancel()
 	} )
 
-	it( 'serves a file only to its own tenant', async() => {
-		const [ image ] = ( await inA( () => media.listMedia( query( 'image' ) ) ) ).rows
+	it( 'reads an image\'s thumbnail, and nothing for an id without a row', async() => {
+		const [ image ] = ( await media.listMedia( query( 'image' ) ) ).rows
+		const missing = crypto.randomUUID()
 
-		expect( await inA( () => media.readMedia( image.id, 'thumb' ) ) ).toMatchObject( { kind: 'image', mime: 'image/webp' } )
-		expect( await inB( () => media.readMedia( image.id ) ) ).toBeNull()
-		expect( ( await inB( () => media.listMedia( query( 'image' ) ) ) ).total ).toBe( 0 )
-		expect( await inB( () => media.deleteMedia( image.id ) ) ).toBeNull()
+		expect( await media.readMedia( image.id, 'thumb' ) ).toMatchObject( { kind: 'image', mime: 'image/webp' } )
+		expect( await media.readMedia( missing ) ).toBeNull()
+		expect( await media.setMediaPublic( missing, true ) ).toBeNull()
+		expect( await media.deleteMedia( missing ) ).toBeNull()
 	} )
 
 	it( 'serves a public file without a session, a private one only to members', async() => {
 		const { GET } = await import( '../../routes/media/[id]/[[variant]]/+server' )
-		const [ image ] = ( await inA( () => media.listMedia( query( 'image' ) ) ) ).rows
-		const get = ( role ?: string ) => inA( async() => GET( {
+		const [ image ] = ( await media.listMedia( query( 'image' ) ) ).rows
+		const get = ( role ?: string ) => Promise.resolve( GET( {
 			params: { id: image.id },
 			locals: { session: async() => ( role ? { user: { role }, session: {} } : null ) }
 		} as never ) ).then( ( response ) => response, ( caught ) => caught as { status : number } )
@@ -184,36 +178,33 @@ describe( 'media storage', () => {
 		// Never kept: access can end, and the computer may be shared.
 		expect( ( await get( 'member' ) as Response ).headers.get( 'cache-control' ) ).toBe( 'private, no-store' )
 
-		expect( await inB( () => media.setMediaPublic( image.id, true ) ) ).toBeNull()
-		expect( await inA( () => media.setMediaPublic( image.id, true ) ) ).toMatchObject( { id: image.id, public: true } )
+		expect( await media.setMediaPublic( image.id, true ) ).toMatchObject( { id: image.id, public: true } )
 
 		const response = await get() as Response
 
 		expect( response.status ).toBe( 200 )
 		expect( response.headers.get( 'cache-control' ) ).toMatch( /^public/ )
 		await response.body?.cancel()
-		// Still another tenant's file for B, public or not.
-		expect( await inB( () => media.readMedia( image.id ) ) ).toBeNull()
 	} )
 
 	it( 'deletes the row and its files', async() => {
-		const [ image ] = ( await inA( () => media.listMedia( query( 'image' ) ) ) ).rows
-		const file = path.join( root, a.id, image.createdAt.slice( 0, 7 ).replace( '-', path.sep ), `${ image.id }.webp` )
+		const [ image ] = ( await media.listMedia( query( 'image' ) ) ).rows
+		const file = path.join( root, image.createdAt.slice( 0, 7 ).replace( '-', path.sep ), `${ image.id }.webp` )
 
 		expect( existsSync( file ) ).toBe( true )
-		expect( await inA( () => media.deleteMedia( image.id ) ) ).toBe( 'photo.jpg' )
+		expect( await media.deleteMedia( image.id ) ).toBe( 'photo.jpg' )
 		expect( existsSync( file ) ).toBe( false )
 		expect( existsSync( file.replace( '.webp', '-medium.webp' ) ) ).toBe( false )
 		expect( existsSync( file.replace( '.webp', '-thumb.webp' ) ) ).toBe( false )
-		expect( await inA( () => media.readMedia( image.id ) ) ).toBeNull()
+		expect( await media.readMedia( image.id ) ).toBeNull()
 	} )
 
 	it( 'falls back to the full file for a medium copy it never made', async() => {
-		const row = await inA( async() => media.saveMedia( await jpeg( 100, 100 ), ada ) )
+		const row = await media.saveMedia( await jpeg( 100, 100 ), ada )
 		const month = row.createdAt.slice( 0, 7 ).replace( '-', path.sep )
 
-		await rm( path.join( root, a.id, month, `${ row.id }-medium.webp` ) )
+		await rm( path.join( root, month, `${ row.id }-medium.webp` ) )
 
-		expect( ( await inA( () => media.readMedia( row.id, 'medium' ) ) )?.size ).toBe( row.size )
+		expect( ( await media.readMedia( row.id, 'medium' ) )?.size ).toBe( row.size )
 	} )
 } )

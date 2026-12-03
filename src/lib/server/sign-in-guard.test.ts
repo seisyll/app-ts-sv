@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashPassword } from 'better-auth/crypto'
 import { createTestDatabase, type TestDatabase } from '#lib/test/database.js'
-import type { TenantRef } from '#lib/server/db/index.js'
 import type { ActiveCaptcha } from './captcha'
 
 /* ―― » The sign-in guard through better-auth itself ( PGlite, real migrations ): the counts
@@ -10,7 +9,7 @@ const counts = new Map<string, number>()
 let captcha : ActiveCaptcha | null = null
 
 vi.mock( './redis', () => ( {
-	tenantKey: async( ...parts : string[] ) => parts.join( ':' ),
+	redisKey : ( ...parts : string[] ) => parts.join( ':' ),
 	hit      : async( key : string ) => {
 		counts.set( key, ( counts.get( key ) ?? 0 ) + 1 )
 
@@ -33,7 +32,6 @@ vi.mock( './captcha', () => ( {
 
 describe( 'sign-in guard', () => {
 	let t : TestDatabase
-	let a : TenantRef
 	let auth : ReturnType<typeof import( './auth' ).createAuth>
 
 	const ada = { email: 'ada@example.test', password: 'correct horse battery' }
@@ -41,14 +39,13 @@ describe( 'sign-in guard', () => {
 	const address = 'sign-in:address:203.0.113.7'
 
 	beforeAll( async() => {
-		Object.assign( process.env, { BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-42', BETTER_AUTH_URL: 'http://localhost:5173', TENANCY: 'single' } )
+		Object.assign( process.env, { BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret-42', BETTER_AUTH_URL: 'http://localhost:5173' } )
 
 		t = await createTestDatabase()
-		a = await t.prisma.tenant.create( { data: { slug: 'a', name: 'A' } } )
 
-		const user = await t.prisma.user.create( { data: { tenantId: a.id, name: 'Ada', email: ada.email, emailVerified: true } } )
+		const user = await t.db.user.create( { data: { name: 'Ada', email: ada.email, emailVerified: true } } )
 
-		await t.prisma.account.create( { data: { tenantId: a.id, userId: user.id, providerId: 'credential', accountId: user.id, password: await hashPassword( ada.password ) } } )
+		await t.db.account.create( { data: { userId: user.id, providerId: 'credential', accountId: user.id, password: await hashPassword( ada.password ) } } )
 		await t.asApp()
 
 		auth = ( await import( './auth' ) ).createAuth( { cookies: false } )
@@ -65,8 +62,8 @@ describe( 'sign-in guard', () => {
 
 	const headers = ( token ?: string ) => new Headers( { 'x-client-ip': '203.0.113.7', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0', ...( token ? { 'x-captcha-response': token } : {} ) } )
 	// The sign-in log's latest entries, newest first.
-	const logged = async( take = 1 ) => ( await t.runWithTenant( a, () => t.db.signInEvent.findMany( { orderBy: { at: 'desc' }, take, select: { outcome: true, method: true, userId: true, ip: true, userAgent: true } } ) ) ).map( ( row ) => row.outcome )
-	const signIn = ( password : string, token ?: string ) => t.runWithTenant( a, () => auth.api.signInEmail( { body: { email: ada.email, password }, headers: headers( token ) } ) )
+	const logged = async( take = 1 ) => ( await t.db.signInEvent.findMany( { orderBy: { at: 'desc' }, take, select: { outcome: true, method: true, userId: true, ip: true, userAgent: true } } ) ).map( ( row ) => row.outcome )
+	const signIn = ( password : string, token ?: string ) => auth.api.signInEmail( { body: { email: ada.email, password }, headers: headers( token ) } )
 
 	it( 'counts a wrong password against the email and the address; a success clears the email', async() => {
 		await expect( signIn( 'wrong password!' ) ).rejects.toMatchObject( { statusCode: 401 } )
@@ -77,7 +74,7 @@ describe( 'sign-in guard', () => {
 		expect( counts.has( account ) ).toBe( false )
 		// Both attempts are in the sign-in log, on Ada's account, with where they came from.
 		expect( await logged( 2 ) ).toEqual( [ 'success', 'wrong-password' ] )
-		expect( await t.runWithTenant( a, () => t.db.signInEvent.findFirst( { where: { outcome: 'wrong-password' } } ) ) ).toMatchObject( { method: 'password', ip: '203.0.113.7', userAgent: expect.stringContaining( 'Chrome' ), userId: expect.any( String ) } )
+		expect( await t.db.signInEvent.findFirst( { where: { outcome: 'wrong-password' } } ) ).toMatchObject( { method: 'password', ip: '203.0.113.7', userAgent: expect.stringContaining( 'Chrome' ), userId: expect.any( String ) } )
 		// The address keeps its count: a success on one account clears no other's guesses.
 		expect( counts.get( address ) ).toBe( 1 )
 	} )
@@ -120,7 +117,7 @@ describe( 'sign-in guard', () => {
 	}, 15_000 )
 
 	it( 'gives forgot-password a per-address budget, and a captcha whenever it is on', async() => {
-		const forgot = ( token ?: string ) => t.runWithTenant( a, () => auth.api.requestPasswordReset( { body: { email: 'nobody@example.test' }, headers: headers( token ) } ) )
+		const forgot = ( token ?: string ) => auth.api.requestPasswordReset( { body: { email: 'nobody@example.test' }, headers: headers( token ) } )
 
 		for ( let attempt = 0; attempt < 3; attempt++ )
 			await expect( forgot() ).resolves.toBeTruthy()

@@ -1,7 +1,7 @@
 import { getRequestEvent } from '$app/server'
 
-// Links that leave the app ( emails ) point at the site the request came to — each tenant's
-// own host when shared; outside a request ( scripts ), at BETTER_AUTH_URL.
+// Links that leave the app ( emails ) point at the site the request came to; outside a
+// request ( scripts ), at BETTER_AUTH_URL.
 export function appUrl( path = '/' ) : string {
 	let origin : string
 

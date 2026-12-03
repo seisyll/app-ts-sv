@@ -29,8 +29,7 @@ const PUBLIC : Record<string, string> = {
 	'(site)/sitemap.xml/+server.ts#GET'             : 'the public site’s list of pages, for crawlers',
 	'robots.txt/+server.ts#GET'                     : 'for crawlers',
 	'csp/+server.ts#POST'                           : 'browsers report policy violations without a session',
-	'health/+server.ts#GET'                         : 'up or down, nothing more',
-	'internal/tls-ask/+server.ts#GET'               : 'Caddy, on the internal network; the Caddyfile keeps it from the public'
+	'health/+server.ts#GET'                         : 'up or down, nothing more'
 }
 
 // Every handler that asks for a permission, and the one it asks for.

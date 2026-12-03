@@ -27,7 +27,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.app_nav_security()} · {data.tenant.name}</title>
+	<title>{m.app_nav_security()} · {data.workspace.name}</title>
 </svelte:head>
 
 <h1 class="text-2xl font-semibold tracking-tight">{m.app_nav_security()}</h1>

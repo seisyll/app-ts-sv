@@ -2,7 +2,7 @@
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js'
 	import BrandMark from './BrandMark.svelte'
 
-	// Whose app this is. A link home, not a switcher: one user, one tenant.
+	// Whose app this is. A link home, not a switcher: one deployment, one workspace.
 	let {
 		name,
 		logo,

@@ -1,8 +1,7 @@
 import { publishedSitePages } from '#lib/server/site.js'
 
-/* ―― » The public pages of the workspace this host serves: home, and each page it has
-        published ( Settings → Public site ). Built per request, so every workspace in shared
-        tenancy has its own; with no workspace ( a bare domain ), home alone. */
+/* ―― » The public pages: home, and each page the workspace has published ( Settings →
+        Public site ), built per request; with no database, home alone. */
 export const GET = async( { url } ) => {
 	const pages = MODULES.editor ? await publishedSitePages().catch( () => [] as string[] ) : []
 	const entries = [ '/', ...pages.map( ( key ) => `/${ key }` ) ].map( ( path ) => `\t<url><loc>${ url.origin }${ path }</loc></url>` )

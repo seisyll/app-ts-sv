@@ -1,7 +1,6 @@
-// better-auth session ( + admin plugin's impersonatedBy ). Tenant-scoped.
+// better-auth session ( + admin plugin's impersonatedBy ).
 model Session {
   id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId       String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
   userId         String   @map("user_id") @db.Uuid
   token          String   @unique
   expiresAt      DateTime @map("expires_at") @db.Timestamptz
@@ -11,10 +10,8 @@ model Session {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
   @@index([userId])
   @@map("sessions")
 }

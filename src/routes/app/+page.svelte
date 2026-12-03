@@ -36,13 +36,13 @@
 </script>
 
 <svelte:head>
-	<title>{m.app_nav_home()} · {data.tenant.name}</title>
+	<title>{m.app_nav_home()} · {data.workspace.name}</title>
 </svelte:head>
 
 <div class="flex flex-wrap items-end justify-between gap-4">
 	<div class="flex flex-col gap-1">
 		<h1 class="text-2xl font-semibold tracking-tight">{m.app_welcome( { name: data.user.name } )}</h1>
-		<p class="text-sm text-muted-foreground">{m.app_welcome_desc( { tenant: data.tenant.name, role: data.user.role } )}</p>
+		<p class="text-sm text-muted-foreground">{m.app_welcome_desc( { workspace: data.workspace.name, role: data.user.role } )}</p>
 	</div>
 	<MonthPicker {month} {loading} onchange={( next ) => goto( `?month=${ next.key }`, { replace: true, reset: false } )} />
 </div>

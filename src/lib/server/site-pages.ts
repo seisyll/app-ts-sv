@@ -1,7 +1,7 @@
 import { isEmptyRichText, mediaIdsIn, parseRichText } from '#lib/editor/document.js'
 import type { RichText } from '#lib/editor/schema.js'
 import { baseLocale, getLocale } from '#lib/paraglide/runtime.js'
-import { currentTenant, db, tenantTransaction } from '#lib/server/db/index.js'
+import { db } from '#lib/server/db/index.js'
 import type { SitePageKey } from '#lib/site.js'
 
 /* ―― » The pages' rich text, apart from site.ts: the public site's chrome and sign-up import
@@ -28,8 +28,8 @@ export async function loadSitePageDraft( key : SitePageKey ) : Promise<RichText 
 
 /* ―― » Save a page in the current language; an empty one is taken down instead. Its images
         go public with it, in the same transaction: a visitor has no session to fetch them
-        with ( the logo's rule, src/lib/server/brand.ts ). Only this workspace's files can
-        match ( RLS ); an image taken out later stays public — it may be used elsewhere. */
+        with ( the logo's rule, src/lib/server/brand.ts ). An image taken out later stays
+        public — it may be used elsewhere. */
 export async function saveSitePage( key : SitePageKey, body : RichText ) : Promise<'saved' | 'removed'> {
 	const locale = getLocale()
 
@@ -39,12 +39,10 @@ export async function saveSitePage( key : SitePageKey, body : RichText ) : Promi
 		return 'removed'
 	}
 
-	const { id: tenantId } = await currentTenant()
-
-	await tenantTransaction( async( tx ) => {
+	await db.$transaction( async( tx ) => {
 		await tx.media.updateMany( { where: { id: { in: mediaIdsIn( body ) }, kind: 'image' }, data: { public: true } } )
 		await tx.sitePage.upsert( {
-			where : { tenantId_key_locale: { tenantId, key, locale } },
+			where : { key_locale: { key, locale } },
 			create: { key, locale, body },
 			update: { body }
 		} )

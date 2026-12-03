@@ -1,9 +1,8 @@
-// A workspace's outgoing mail server ( src/lib/server/mail ). One row per tenant; no row
+// The workspace's outgoing mail server ( src/lib/server/mail ). One row ( ONE_ROW ); no row
 // means mail isn't set up — in dev it goes to the outbox at /hello/mail instead. The
 // password is encrypted with BETTER_AUTH_SECRET and never leaves the server.
 model MailSetting {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId  String   @unique @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  id        Int      @id @default(1)
   host      String
   port      Int
   // tls: encrypted from the first byte ( usually 465 ); starttls: upgraded after connecting
@@ -15,17 +14,14 @@ model MailSetting {
   fromEmail String   @map("from_email")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
   @@map("mail_settings")
 }
 
-// A workspace's own wording for one email in one language. No row means the default in
+// The workspace's own wording for one email in one language. No row means the default in
 // code ( MAIL_TEMPLATES in src/lib/server/mail/templates.ts ), so a reworded default
-// reaches every workspace that never customised it.
+// reaches every email that was never customised.
 model MailTemplate {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId  String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
   // A catalog key, e.g. password.reset.
   key       String
   locale    String
@@ -34,8 +30,6 @@ model MailTemplate {
   body      Json     @db.JsonB
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, key, locale])
+  @@unique([key, locale])
   @@map("mail_templates")
 }

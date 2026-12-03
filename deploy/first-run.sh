@@ -44,8 +44,6 @@ if [ ! -f app.env ]; then
 	admin_password=$( openssl rand -base64 18 )
 
 	cp app.env.example app.env
-	set_key app.env TENANCY "${TENANCY:-single}"
-	set_key app.env APP_DOMAIN "$domain"
 	set_key app.env BETTER_AUTH_URL "https://$domain"
 	set_key app.env BETTER_AUTH_SECRET "$( openssl rand -base64 32 )"
 	set_key app.env ADMIN_EMAIL "$( need ADMIN_EMAIL 'First admin email' )"

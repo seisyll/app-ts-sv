@@ -3,10 +3,10 @@ import { db } from '#lib/server/db/index.js'
 import { log } from '#lib/server/log.js'
 import { moduleActive } from '#lib/server/modules.js'
 
-/* ―― » The workspace's figures for /app ( under RLS: this workspace only ). Each is its own
-        read, and a read that fails is null — the page shows a dash there, never a zero
-        that would claim something nobody measured ( billing-app's degraded reads ). A figure
-        whose module is off is undefined: the page leaves its card out. */
+/* ―― » The workspace's figures for /app. Each is its own read, and a read that fails is
+        null — the page shows a dash there, never a zero that would claim something nobody
+        measured ( billing-app's degraded reads ). A figure whose module is off is
+        undefined: the page leaves its card out. */
 
 // One read: its value, or null if it threw ( logged ).
 async function read<T>( name : string, fn : () => Promise<T> ) : Promise<T | null> {
