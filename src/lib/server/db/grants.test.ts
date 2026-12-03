@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createTestDatabase, type TestDatabase } from '#lib/test/database.js'
 
 // Where the app holds less than read and write, by design. Adding to this list, or taking a
@@ -61,5 +61,35 @@ describe( 'database grants', () => {
 
 		await t.asOwner()
 		await expect( t.assertAppRole() ).rejects.toThrow( /Unsafe database role/ )
+	} )
+
+	it( 'refuses a role that may write every table, not only the owner', async() => {
+		await t.asOwner()
+		await t.db.$executeRawUnsafe( 'CREATE ROLE writer' )
+		await t.db.$executeRawUnsafe( 'GRANT pg_write_all_data TO writer' )
+		await t.db.$executeRawUnsafe( 'SET ROLE writer' )
+
+		await expect( t.assertAppRole() ).rejects.toThrow( /Unsafe database role/ )
+		await t.asOwner()
+	} )
+
+	it( 'is what db runs before a query, model or raw', async() => {
+		// Off under Vitest ( fixtures are made as the owner ): on for these queries only.
+		const checked = async( run : () => Promise<unknown> ) => {
+			vi.stubEnv( 'VITEST', '' )
+
+			try {
+				return await run()
+			} finally {
+				vi.unstubAllEnvs()
+			}
+		}
+
+		await t.asOwner()
+		await expect( checked( () => t.db.user.count() ) ).rejects.toThrow( /Unsafe database role/ )
+		await expect( checked( () => t.db.$queryRaw`SELECT 1` ) ).rejects.toThrow( /Unsafe database role/ )
+
+		await t.asApp()
+		await expect( checked( () => t.db.user.count() ) ).resolves.toBeTypeOf( 'number' )
 	} )
 } )
