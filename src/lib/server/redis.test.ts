@@ -16,6 +16,32 @@ describe( 'redis, unset', () => {
 	}, 30_000 )
 } )
 
+describe( 'redis, per deployment', () => {
+	it( 'puts every key behind the deployment\'s host', async() => {
+		vi.stubEnv( 'REDIS_URL', 'redis://127.0.0.1:1' )
+		vi.stubEnv( 'BETTER_AUTH_URL', 'https://acme.example.test' )
+		vi.resetModules()
+		vi.doMock( 'ioredis', () => ( {
+			Redis: class {
+				constructor( public url : string, public options : { keyPrefix ?: string } ) {}
+				on() {
+					return this
+				}
+				connect = async() => {}
+			}
+		} ) )
+
+		try {
+			const { redis } = await import( './redis' )
+
+			expect( ( redis() as unknown as { options : { keyPrefix ?: string } } ).options.keyPrefix ).toBe( 'acme.example.test:' )
+		} finally {
+			vi.doUnmock( 'ioredis' )
+			vi.unstubAllEnvs()
+		}
+	}, 30_000 )
+} )
+
 // Against a real server when there is one ( docker-compose.dev.yml ). Both tests import the
 // module cold ( it pulls in the database client ), slow while other files run: long timeouts.
 describe.runIf( process.env.REDIS_URL )( 'redis, live', () => {

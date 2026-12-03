@@ -8,6 +8,9 @@ import { log } from '#lib/server/log.js'
         The client connects on first use, never queues a command while disconnected ( it
         fails at once instead of hanging a request ), and reconnects in the background.
 
+        Every key goes behind the deployment's host ( BETTER_AUTH_URL ): two deployments on
+        one Redis never share a counter, a lockout or a job lock.
+
         Env: REDIS_URL, e.g. redis://:password@127.0.0.1:6380/0. */
 
 let client : Redis | null | undefined
@@ -22,7 +25,10 @@ export function redis() : Redis | null {
 	if ( !url )
 		return ( client = null )
 
-	client = new Redis( url, { lazyConnect: true, enableOfflineQueue: false, maxRetriesPerRequest: 1, retryStrategy: ( times ) => Math.min( times * 200, 5_000 ) } )
+	const site = process.env.BETTER_AUTH_URL
+	const keyPrefix = site && URL.canParse( site ) ? `${ new URL( site ).host }:` : undefined
+
+	client = new Redis( url, { keyPrefix, lazyConnect: true, enableOfflineQueue: false, maxRetriesPerRequest: 1, retryStrategy: ( times ) => Math.min( times * 200, 5_000 ) } )
 	// An 'error' event without a listener would crash the process. Said once, not per retry.
 	client.on( 'error', ( caught ) => {
 		if ( !warned )
