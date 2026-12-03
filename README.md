@@ -101,7 +101,7 @@ rule: a module that's off isn't hidden, it isn't in the bundle at all.
 | `media` | Uploads, the media library, the image field, the editor's image picker |
 | `editor` | Rich text (TipTap), its validation and its HTML / email renders |
 | `notifications` | The bell, the inbox, per-type preferences |
-| `mail` | Per-workspace SMTP, password reset, verification, invites, notification emails. Needs `editor` |
+| `mail` | The workspace's SMTP, password reset, verification, invites, notification emails. Needs `editor` |
 
 Always there (core): auth, the dashboard shell, DataTable, forms, settings and the
 playground's core pages.
@@ -137,26 +137,20 @@ export default defineClient( { extends: core, modules: { users: true, media: tru
     `bun run build` with a small client, then `grep -rl --exclude='*.map' @tiptap
     .svelte-kit/output`, is the way to check ( the server sourcemaps quote the source,
     dropped branches included ).
-- **Off per workspace** (shared tenancy):
-  - `bun run tenant:modules acme -mail` switches a built module off for one tenant;
-    `+mail` turns it back on, and `all` turns everything the build ships back on. With no
-    arguments it lists every tenant.
-  - Its routes then answer 404 (`handleModules` in hooks). The `/app` layout passes the
-    active list as `data.modules`, which the nav (`NavItem.module`) and shared pieces check.
-  - Turning a module off also turns off any module that requires it.
-  - Changes land within a minute (the tenant cache).
-  - Settings shows each module as on, off for this workspace, or not in the build.
-- **Runtime checks:** `isBuilt( id )` (`#lib/modules`) answers for this build;
+- **In the app:** the `/app` layout passes the build's list as `data.modules`, which the
+  nav (`NavItem.module`) and shared pieces check. Settings shows each module as on or not
+  in the build.
+- **Runtime checks:** `isBuilt( id )` (`#lib/modules`), and on the server
   `activeModules()`, `moduleActive( id )` and `requireModule( id )`
-  (`#lib/server/modules`) answer for the current workspace. Only the literal
-  `MODULES.<id>` is replaced at build, so `MODULES[ id ]` is a runtime error.
+  (`#lib/server/modules`), answer for this build. Only the literal `MODULES.<id>` is
+  replaced at build, so `MODULES[ id ]` is a runtime error.
 - **Adding a module:**
   - Add a registry entry and a label in `moduleLabel`.
   - Guard its entry points in shared code with `MODULES.<id>`. Give it a gate if core
     server code calls it.
   - Tag its nav items with `module`.
-- **Not built:** tiers and quotas (the fundraiser app's plans), and an operator UI for the
-  per-workspace switches.
+- **Not built:** tiers and quotas (the fundraiser app's plans), and switching a built
+  module off at runtime.
 
 ## Public site and themes
 
@@ -212,7 +206,7 @@ people may override it; each person overrides any knob from the palette button i
 - **How it paints:** the answer is three classes on `<html>`, server-rendered from an
   `appearance` cookie so pages never flash; the `/app` layout reads the truth from the database
   and heals the cookie. Catalog and resolution: `src/lib/appearance.ts`.
-- **Storage:** `appearance_settings` (one row per workspace, under RLS; no row = defaults) and
+- **Storage:** `appearance_settings` (one row, `id` 1; no row = defaults) and
   three nullable columns on `users` (null = follow the workspace). Turning overrides off ignores
   people's choices without deleting them.
 - **Components:** `src/lib/components/ui/` is shadcn-svelte's *authoring* flavour — bare `cn-*`
@@ -238,12 +232,12 @@ site's header and footer, above the sign-in forms) and a **favicon** (the browse
 with a preview, saved with the rest under the SaveBar.
 
 - **Storage:** `logo_media_id` / `favicon_media_id` on `appearance_settings`, pointing at
-  media; deleting the file clears them. Saving checks each is an image of this workspace and
+  media; deleting the file clears them. Saving checks each is an image in the library and
   makes it **public** (see Media) — visitors who aren't signed in load them too.
 - **Reading:** the root layout's load (`loadBrand`, `src/lib/server/brand.ts`) gives every
-  page `data.brand` = `{ name, logo, favicon }` (thumbnail URLs), or `null` with no database
-  or no tenant — then each surface shows its own mark: initials in the sidebar and above
-  sign-in, the theme's mark on the public site, no favicon.
+  page `data.brand` = `{ name, logo, favicon }` (the name is `APP.name`, the images thumbnail
+  URLs), or `null` with no database — then each surface shows its own mark: initials in the
+  sidebar and above sign-in, the theme's mark on the public site, no favicon.
 - **Themes** get `site.logo` and show it instead of their mark.
 - **Not built:** an Apple touch icon or `/favicon.ico` (the favicon is the WebP thumbnail),
   wide-logo layouts in the sidebar (it's a square there).
@@ -255,8 +249,8 @@ with a preview, saved with the rest under the SaveBar.
 Uploads of images and PDFs, a library at `/app/media`, and an image field for forms. The
 fundraiser app's storage, grid and lightbox, with billing-app's rules for what gets stored.
 
-- **On disk:** `UPLOAD_ROOT/<tenant>/<yyyy>/<mm>/<id>[-medium|-thumb].<ext>`, named by the `media` row's
-  id (under RLS) — no client input ever reaches a path. In Docker, mount `UPLOAD_ROOT` as a
+- **On disk:** `UPLOAD_ROOT/<yyyy>/<mm>/<id>[-medium|-thumb].<ext>`, named by the `media` row's
+  id — no client input ever reaches a path. In Docker, mount `UPLOAD_ROOT` as a
   writable volume. Back it up with the database: a row without its file shows as missing.
 - **What is accepted** is decided by the bytes, not the name or Content-Type: PNG, JPEG, WebP,
   GIF, AVIF and PDF by their magic numbers. SVG and HTML can't match, so an upload can't carry
@@ -271,8 +265,8 @@ fundraiser app's storage, grid and lightbox, with billing-app's rules for what g
 - **Serving:** `/media/<id>`, `/media/<id>/medium` and `/media/<id>/thumb`, to signed-in
   members of the workspace (`media: [ 'list' ]`), never stored by the browser (`no-store`:
   access can end, and the computer may be shared); a `sandbox` CSP; `nosniff` on every
-  response. The row is read through RLS first, so another workspace's id is a 404.
-- **Public files** (`media.public`): served to anyone on the workspace's host, cached
+  response. The row is read first, so an id without one is a 404.
+- **Public files** (`media.public`): served to anyone, cached
   publicly for a day — a logo, an image in an email. Files start private; an admin switches
   one in the lightbox's details (`PATCH /api/media/<id> { public }`), which also copies its
   link. A globe marks public files in the grid. Making one private again reaches shared
@@ -288,11 +282,10 @@ fundraiser app's storage, grid and lightbox, with billing-app's rules for what g
   the person appears. `users.avatar_id` points at it; a new one replaces the old, and
   deleting the file from the library falls back to the sign-in provider's picture, then to
   initials. Admins can remove anyone's from Users (`user: [ 'update' ]`). `/hello/avatar`.
-- **Storage quota** (`src/lib/server/storage.ts`): each workspace may store up to its own
-  limit — `bun run tenant:quota <slug> 20G` (or `unlimited`, `default`) — else the
-  deployment's `STORAGE_QUOTA` (e.g. `5G`), else no limit. Usage is what the library's files
-  became on disk (thumbnails aside), summed per workspace; an upload that wouldn't fit is
-  refused (413) by name, and the media page shows how much is used.
+- **Storage quota** (`src/lib/server/storage.ts`): the workspace may store up to
+  `STORAGE_QUOTA` (e.g. `5G`), else no limit. Usage is what the library's files became on
+  disk (thumbnails aside); an upload that wouldn't fit is refused (413) by name, and the
+  media page shows how much is used.
 - **Not built:** more image sizes, streaming uploads, a strict quota under racing uploads (each
   is checked before it's written, not locked).
 - **Detach:** turn the `media` module off. To delete it for good: delete `src/lib/components/media`, `src/lib/server/media.ts`, `src/lib/media.ts`,
@@ -347,7 +340,7 @@ await notify( { type: 'user.joined', params: { name, email }, to: { roles: [ 'ad
   `src/lib/components/notifications/icons.ts`.
 - **`notify()` never throws** — a notification can't fail the action that sent it. One event
   row, one recipient row per reader: roles and/or users, minus `except`, minus anyone who
-  turned the type off, and only users visible in the current workspace (RLS).
+  turned the type off, and only users that still exist.
 - **Shipped types:** `user.joined` (admins, on sign-up or when an admin adds someone) and
   `role.changed` (the person whose role changed).
 - **The queue** shows what's unread; opening an item or its check marks it read. Emptying it
@@ -363,7 +356,7 @@ await notify( { type: 'user.joined', params: { name, email }, to: { roles: [ 'ad
 
 ## Mail
 
-Each workspace sends through **its own SMTP server**, set in Settings → Mail
+The workspace sends through **its own SMTP server**, set in Settings → Mail
 (`/app/settings/mail`). There is no deployment-wide fallback. The password is encrypted with
 `BETTER_AUTH_SECRET`; if you rotate the secret, enter the SMTP password again.
 
@@ -384,13 +377,13 @@ await sendMail( { to: { email, name }, template: 'user.invite', values: { invite
 - **The catalog** (`src/lib/server/mail/templates.ts`) lists every email: its variables,
   default subject and body (written as messages, in both languages), and the button it ends
   with.
-  - A workspace can reword the subject and body per language in the TipTap editor, with
+  - An admin can reword the subject and body per language in the TipTap editor, with
     `{{variables}}`. The rendering uses the email HTML renderer from Rich text, in a
     table-and-inline-style layout with a plain-text copy.
   - The button and its link can't be edited, so a reworded email can't lose its link.
-  - **Images** come from the media library, with the `media` module on in the build and for
-    the workspace. Saving checks each is an image of this workspace (another workspace's
-    file is refused, nothing is written) and makes it **public** in the same transaction
+  - **Images** come from the media library, with the `media` module in the build. Saving
+    checks each is an image in the library (anything else is refused, nothing is written)
+    and makes it **public** in the same transaction
     (see Media): a recipient isn't signed in. Taking one out later leaves it public.
   - To add an email: add a catalog entry and its messages, then call `sendMail` where it
     happens.
@@ -402,15 +395,12 @@ await sendMail( { to: { email, name }, template: 'user.invite', values: { invite
   - At most one reset email per account per minute.
   - The forgot-password form gives the same answer whether or not the address has an
     account.
-  - In shared tenancy, the SMTP host must resolve to a public address, so a workspace admin
-    can't use "send test email" to probe the internal network. The app connects to the
-    address it checked.
 - **Not built:**
   - a send queue with retries: each email is sent within the request that triggers it, and
     notification emails go out after the response
   - each user's own language: notification emails use the language of the request that
     triggered them
-  - removing a workspace's mail settings from the UI
+  - removing the mail settings from the UI
 - **Detach:** turn the `mail` module off. To delete it for good:
   - delete `src/lib/server/mail`, `src/lib/mail.ts`, `/app/settings/mail`, `/hello/mail`,
     `/api/hello/mail`, `/forgot-password` and `/reset-password`, and the migration
@@ -567,7 +557,7 @@ window scrolls inside it with its scrollbar showing, and its footer stays pinned
 
 ## Database
 
-Postgres 18 + Prisma 7, tenant-isolated by row-level security.
+Postgres 18 + Prisma 7. The app holds only the rights its migrations grant it.
 
 ```bash
 cp .env.example .env   # once
@@ -576,24 +566,23 @@ bun run db:reset       # wipe and set up again
 ```
 
 - **Two roles.** Migrations and seeds run as the owner (`DATABASE_OWNER_URL`). The app
-  connects as `app_rls` (`DATABASE_URL`): not the owner, not superuser, so every policy
-  applies. The app refuses to start resolving tenants under an unsafe role.
-- **Tenancy switch** (`TENANCY`): `single` — one tenant (`TENANT_SLUG`); also the
-  one-deploy-per-client setup. `shared` — tenant from the host: a custom `domain`, else
-  `<slug>.APP_DOMAIN`. Same data model either way.
-- **Queries** (`src/lib/server/db`): `db.<model>` is scoped to the request's tenant
-  (`hooks.server.ts` puts it in scope; looked up only when first needed).
-  `tenantTransaction( tx => … )` for several statements; `runWithTenant( tenant, … )` in
-  scripts and jobs; `prisma` (unscoped) only for the `tenants` table.
-- **A new tenant-scoped table:** add the model with
-  `tenantId String @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid`,
-  create the migration with `bunx prisma migrate dev --create-only --name <name>`, and
-  append `SELECT app_enable_tenant_rls( '<table>' );` to it. `src/lib/server/db/rls.test.ts`
-  fails until every table with a `tenant_id` is isolated.
-- **Refused writes** (`src/lib/server/db/errors.ts`): `isUniqueViolation` (taken in this
-  workspace, 409), `isForeignKeyViolation` (a parent that isn't there, or another
-  workspace's, 400), `isRestrictViolation` (a delete the row's children refuse, 409) — catch
-  the constraint instead of checking first. `withUniqueRetry( () => tenantTransaction( … ) )`
+  connects as `app_rls` (`DATABASE_URL`): not the owner, not superuser, so it holds only
+  what it was granted — rows to read and write, an append-only audit log, no schema
+  changes. Before its first query it refuses a role that holds more (`assertAppRole`).
+- **One workspace per deployment.** A client that needs its own data gets its own
+  deployment and database (`deploy/`).
+- **Queries** (`src/lib/server/db`): `db.<model>`, and `db.$transaction( async( tx ) => … )`
+  for several statements. The settings tables hold one row: upsert it with
+  `where: ONE_ROW`.
+- **A new table:** add the model, write the migration with `prisma migrate diff` (or
+  `bunx prisma migrate dev --create-only --name <name>`), and append
+  `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO app_rls;` to it — fewer rights where
+  the app needs fewer. `src/lib/server/db/grants.test.ts` fails until every table has its
+  grant, and lists the tables that hold less on purpose.
+- **Refused writes** (`src/lib/server/db/errors.ts`): `isUniqueViolation` (taken, 409),
+  `isForeignKeyViolation` (a parent that isn't there, 400), `isRestrictViolation` (a delete
+  the row's children refuse, 409) — catch the constraint instead of checking first.
+  `withUniqueRetry( () => db.$transaction( … ) )`
   runs a write again when it lost a race for a generated value, such as the next number.
 - **Tests** run on PGlite (Postgres in-process, `src/lib/test/database.ts`): the real
   migrations, no Docker. It serves one connection, and a failed statement closes it: a test
@@ -607,11 +596,12 @@ it's down — each helper answers `null` and its caller carries on: nothing that
 may stop people signing in.
 
 ```ts
-const window = await hit( await tenantKey( 'login', email ), 15 * 60_000 )   // { count, ttlMs } | null
-const { allowed } = await rateLimit( await tenantKey( 'contact', ip ), 5, 60_000 )
+const window = await hit( redisKey( 'login', email ), 15 * 60_000 )   // { count, ttlMs } | null
+const { allowed } = await rateLimit( redisKey( 'contact', ip ), 5, 60_000 )
 ```
 
-- **Keys** go through `tenantKey()`, so one workspace's counters never touch another's.
+- **Keys** are their parts joined by `:` (`redisKey()`). Two deployments never share a
+  Redis database: give each its own `REDIS_URL`.
 - **Windows are fixed:** the first hit starts one, later hits don't move its end.
 - `redis()` is the ioredis client itself (or `null`), for anything else.
 - **Detach:** delete `src/lib/server/redis.ts`, the compose service and `ioredis`; the
@@ -619,8 +609,8 @@ const { allowed } = await rateLimit( await tenantKey( 'contact', ip ), 5, 60_000
 
 ## Auth
 
-better-auth on the tenant-scoped database: an account belongs to one tenant; a session
-from one tenant doesn't exist in another; the same email can sign up separately in each.
+better-auth on the app's database: users, sessions and accounts are ordinary rows, and an
+email belongs to one account.
 
 - **Pages:**
   - `/login`
@@ -632,7 +622,7 @@ from one tenant doesn't exist in another; the same email can sign up separately 
 
   All are form actions, so they work without JavaScript. A password reset ends every
   session of that account.
-- **First admin:** `bun run db:seed` creates `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `TENANT_SLUG`.
+- **First admin:** `bun run db:seed` creates `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 - **Demo admin:** the seed also creates `DEMO_EMAIL` / `DEMO_PASSWORD` (`.env.example` ships
   a known pair) for local work and coding agents' browser checks — never when
   `NODE_ENV=production`. Empty either one to skip it.
@@ -649,8 +639,7 @@ from one tenant doesn't exist in another; the same email can sign up separately 
   more than a signed-in user call `requirePermission` themselves.
 - **Nav:** give a `NavItem` a `permission` and pass the nav through `filterNav( nav, … )` to
   hide it from users without it (the page still guards itself).
-- **Env:** `BETTER_AUTH_SECRET` (≥ 32 chars), `BETTER_AUTH_URL` (single tenancy; shared
-  derives it per request), `AUTH_SIGNUP`.
+- **Env:** `BETTER_AUTH_SECRET` (≥ 32 chars), `BETTER_AUTH_URL`, `AUTH_SIGNUP`.
 
 ### Sign-in protection (`/app/settings/security`)
 
@@ -666,7 +655,7 @@ own limiter) as well as `/api/auth/*`:
    failed 30 times, across any emails, is treated the same. A success clears the email's
    count. Sign-up and forgot-password get a per-address budget (5 and 3 a minute). No
    Redis: no throttle.
-3. **The captcha** (module `captcha`), set per workspace: Cloudflare Turnstile, Google
+3. **The captcha** (module `captcha`), set in Settings: Cloudflare Turnstile, Google
    reCAPTCHA v3 or hCaptcha, on sign-in after N failures for the email or address (or
    always), and on sign-up and forgot-password whenever it's on. The secret is encrypted
    with `BETTER_AUTH_SECRET`; the preview's **Test** checks the saved keys against the
@@ -697,14 +686,14 @@ sign-up forms, and **Connected accounts** on the profile page.
 - **Plain forms:** the buttons post to `/login/social`, which sends the browser on to the
   provider — no JavaScript needed. The provider comes back through
   `/api/auth/callback/<provider>`; a refusal lands on `/login?social&error=…`.
-- **Redirect URIs:** each provider's app lists `https://<host>/api/auth/callback/<provider>`
-  — every workspace host, in shared tenancy (Google takes many; Apple a list of domains).
+- **Redirect URIs:** each provider's app lists `https://<host>/api/auth/callback/<provider>`.
 - **Apple:** the client secret is a JWT signed with your key that lasts at most six months —
   `bun run apple:secret -- --team … --key-id … --client-id … --key AuthKey.p8` makes one; set a
   reminder to make the next. Apple posts its answer from `appleid.apple.com`, so
   `config/kit.ts` trusts that origin for form posts (only in a build with the module).
 - **Not built:** more providers (better-auth has ~35: a provider here is one entry in
-  `socialProviders()`, a label and an icon), per-workspace OAuth apps.
+  `socialProviders()`, a label and an icon), OAuth apps set in Settings instead of the
+  environment.
 - **Detach:** turn the `social` module off (no providers, whatever the environment says), or
   delete `src/lib/social.ts`, `src/lib/server/social.ts`,
   `src/lib/components/social`, `/login/social`, `/hello/social`, `scripts/apple-client-secret.ts`,
@@ -732,11 +721,11 @@ itself before better-auth runs — and better-auth's session hook writes provide
 ### Users (`/app/users`)
 
 Admins list, add (with a password, or by invite when mail is set up), re-role, ban, sign out
-and delete the tenant's users. Reads go through
-the tenant-scoped `db` (`listUsers` in `src/lib/server/users.ts`); changes go through
+and delete users. Reads go through
+`db` (`listUsers` in `src/lib/server/users.ts`); changes go through
 better-auth's admin API, which hashes the password, ends a banned user's sessions and checks
 the caller's permission again. Your own row has no actions, and the endpoints refuse them
-(`400`), so a tenant can't lock out its last admin.
+(`400`), so the workspace can't lock out its last admin.
 
 - **Endpoints:** `GET`/`POST /api/users`, `PATCH /api/users/:id` with
   `{ action: 'set-role' | 'ban' | 'unban' | 'revoke-sessions' }`, `DELETE /api/users/:id`.
@@ -774,11 +763,8 @@ Cron jobs inside the app process (`src/lib/server/jobs`, on croner), in `APP.tim
 - **One runner:** with several app instances, a job takes a Redis lock first (`withLock`,
   `src/lib/server/redis.ts`), so only one runs it. Without Redis it simply runs — so a job
   must be harmless to run twice.
-- **Per workspace:** a job goes through the workspaces with `eachTenant( fn )`
-  (`#lib/server/db`), each under its own row-level security, never across them.
 - **Watched:** every run is logged (with `job` on its lines) and its outcome kept in
-  `job_runs`; Settings shows each job's schedule, next run and last result — in single
-  tenancy, where the admin is the operator.
+  `job_runs`; Settings shows each job's schedule, next run and last result.
 - **Adding one:** an entry in `src/lib/server/jobs/catalog.ts` (under its module's `MODULES`
   guard) and its `job_*` message.
 - **Not built:** retries, one-off queued jobs (a Postgres queue such as pg-boss when you need
@@ -814,8 +800,8 @@ failed' )` — `err` keeps its stack.
 - **Indexing:** only the public site — every other response says `X-Robots-Tag: noindex`
   (`hooks.server.ts`), and `/robots.txt` disallows `/app` and `/api`. `SEO_INDEX=false` keeps
   crawlers out of everything, for a staging copy.
-- **`/sitemap.xml`:** home and the pages this host's workspace has published, built per
-  request — each workspace has its own in shared tenancy. `/robots.txt` points at it.
+- **`/sitemap.xml`:** home and the pages the workspace has published, built per request.
+  `/robots.txt` points at it.
 - `/hello/seo` shows the tags `<Seo>` writes and a link preview.
 
 ## Security
@@ -836,7 +822,7 @@ failed' )` — `err` keeps its stack.
   production over HTTPS `Strict-Transport-Security` for a year (no preload — your call).
 - **Environment** (`src/lib/server/env.ts`): checked when the server starts — one line per
   broken variable; production refuses to start, development warns. It insists on the secret's
-  length, `DATABASE_URL` as `app_rls`, `BETTER_AUTH_URL` (single) or `APP_DOMAIN` (shared), and
+  length, `DATABASE_URL` as `app_rls`, `BETTER_AUTH_URL`, and
   each social provider's ID and secret together. Add a rule with each variable that must be
   right before anyone visits.
 - **Errors** (`handleError`): only 5xx reach the log, with method, path and stack; 404s from
@@ -848,8 +834,8 @@ failed' )` — `err` keeps its stack.
 
 ## Deploy
 
-`deploy/` is a production stack for one server — the app behind Caddy (automatic HTTPS,
-on demand for workspace hosts), Postgres, Redis, migrations before every start, and daily
+`deploy/` is a production stack for one server — the app behind Caddy (automatic HTTPS),
+Postgres, Redis, migrations before every start, and daily
 backups — fed by the image `.github/workflows/image.yml` pushes to GHCR. Its README is the
 guide: `DOMAIN=… IMAGE=… ADMIN_EMAIL=… deploy/first-run.sh` on a fresh server.
 
@@ -858,9 +844,6 @@ guide: `DOMAIN=… IMAGE=… ADMIN_EMAIL=… deploy/first-run.sh` on a fresh ser
   (migrations, `app_rls`'s password, the seed) — which is why `prisma` is a dependency.
 - **`/health`**: 200 while the database answers, 503 when it doesn't (the image's
   `HEALTHCHECK`); Redis is reported, never fatal.
-- **`/internal/tls-ask`**: Caddy's question before an on-demand certificate — yes only for
-  an active workspace's subdomain or custom domain, in shared tenancy. The Caddyfile keeps
-  `/internal/*` from the public side.
 - **Behind the proxy:** adapter-node reads the visitor's address from `X-Forwarded-For`
   (which Caddy overwrites) and the URL from `X-Forwarded-Proto` / `-Host`.
 

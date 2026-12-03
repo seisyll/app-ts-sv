@@ -7,9 +7,9 @@ is all the server needs.
 | File | What it is |
 |---|---|
 | `docker-compose.yml` | The stack: `db`, `redis`, `migrate` (one shot), `app`, `caddy`, `backup` |
-| `Caddyfile` | HTTPS for the domain, and on demand for workspace hosts |
+| `Caddyfile` | HTTPS for the domain |
 | `.env.example` → `.env` | The stack's settings: image, domain, database passwords |
-| `app.env.example` → `app.env` | The app's settings (tenancy, auth, first admin, social sign-in) |
+| `app.env.example` → `app.env` | The app's settings (auth, first admin, social sign-in) |
 | `first-run.sh` | Writes both env files with generated secrets, then starts everything |
 | `upgrade.sh` | Pulls the image `.env` names and restarts (migrations run first) |
 | `backup.sh` | The backup service's daily loop |
@@ -17,8 +17,7 @@ is all the server needs.
 ## Before you start
 
 - **A server** with Docker Engine and the compose plugin, ports 80 and 443 open.
-- **DNS:** an A (and AAAA) record for your domain pointing at the server. Shared tenancy
-  also needs `*.<domain>` pointing there, for the workspaces' subdomains.
+- **DNS:** an A (and AAAA) record for your domain pointing at the server.
 - **The image:** `.github/workflows/image.yml` pushes `ghcr.io/<owner>/<repo>` on every push
   to `main` (`:latest`) and every version tag (`:v1.2.0`). It builds the client config named
   by the repository variable `CLIENT` (Settings → Secrets and variables → Actions →
@@ -43,30 +42,9 @@ nothing is sent), and whatever else your modules offer.
 
 **On every start**, `migrate` runs before the app, as the database owner — the only
 container that has the owner's password: it applies migrations, sets `app_rls`'s password,
-and creates `TENANT_SLUG`'s workspace and the first admin when they're missing
-(`bun run db:deploy`). The app connects as `app_rls`, so row-level security applies, and
-refuses to start under a role that would bypass it.
-
-## Shared tenancy
-
-Set `TENANCY=shared` and `APP_DOMAIN=<domain>` in `app.env`. A workspace is then served at
-`<slug>.<domain>`, or at its own `domain` (the customer points a CNAME at your domain). Caddy
-gets each host's certificate the first time it is visited, after asking the app
-(`/internal/tls-ask`) whether it belongs to an active workspace — anything else gets no
-certificate. A new workspace and its admin, from the server:
-
-```bash
-docker compose run --rm -e TENANT_SLUG=acme -e TENANT_NAME="Acme" -e ADMIN_EMAIL=owner@acme.test -e ADMIN_PASSWORD=… migrate
-```
-
-## Per-workspace settings
-
-The operator's scripts run through `migrate`, the container with the owner's password:
-
-```bash
-docker compose run --rm migrate bun run tenant:quota acme 20G      # or unlimited, default
-docker compose run --rm migrate bun run tenant:modules acme -mail
-```
+and creates the first admin when it's missing (`bun run db:deploy`). The app connects as
+`app_rls`, which holds only the rights the migrations grant it, and refuses to work under a
+role that holds more (the owner, a superuser).
 
 ## Upgrading
 
@@ -106,10 +84,8 @@ docker compose up -d
 - `docker compose logs -f app` — the app, one JSON object per line, each request's lines
   sharing its `req` id (the `X-Request-ID` a visitor's browser got); `caddy`, `migrate`,
   `backup` likewise. `LOG_LEVEL=debug` in `app.env` adds a line per request.
-- Caddy drops requests for other software's weak spots (`.php`, `/wp-*`, `/.env`, `/.git`),
-  sets `X-Forwarded-For` itself (the app trusts nothing else for the visitor's address), and
-  never lets `/internal/*` through from outside.
+- Caddy drops requests for other software's weak spots (`.php`, `/wp-*`, `/.env`, `/.git`)
+  and sets `X-Forwarded-For` itself (the app trusts nothing else for the visitor's address).
 
 **Not included:** off-site backup copies, monitoring and alerts, more than one app
-container (uploads are on a local volume and workspaces are cached per process), a staging
-stack.
+container (uploads are on a local volume), a staging stack.

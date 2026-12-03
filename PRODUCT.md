@@ -18,7 +18,7 @@ before deciding what to keep.
 
 ## Product Purpose
 
-A production-ready starting point: auth, multi-tenancy with row-level security, settings,
+A production-ready starting point: auth, a least-privilege database role, settings,
 appearance, media, mail, notifications, audit and sign-in logs, a public site, i18n and a deploy
 bundle, already wired together and tested. Success is a developer shipping their own product
 without rebuilding any of that, and switching off what they don't need without leaving dead code.
@@ -40,9 +40,9 @@ app and a billing app ) are the lineage, so the defaults come from shipped softw
 ## Capabilities and Constraints
 
 - Stack: SvelteKit + Svelte 5 on Bun, Tailwind 4, vendored shadcn-svelte ( `ui/` is synced, never
-  hand-edited ), Prisma on Postgres with RLS, better-auth, paraglide.
+  hand-edited ), Prisma on Postgres, better-auth, paraglide. One workspace per deployment.
 - English default plus Indonesian; currency USD. Every user-facing string is a message.
-- Appearance is per workspace and per person: palette, component style ( eight shadcn grammars )
+- Appearance is set for the workspace and per person: palette, component style ( eight shadcn grammars )
   and radius. Components never carry colour; everything goes through tokens ( DESIGN.md ).
 - Public-site themes and house styles must each be fully distinct from their siblings.
 

@@ -46,7 +46,7 @@ Tiers order the backlog by effort-to-value (work top down):
    `*.test.ts`, mock with `vi.mock` at the boundary (reference: `src/lib/server/guards.test.ts`).
 3. **Data layer** — anything that touches `db` → `*.test.ts` on PGlite with the real migrations
    via `createTestDatabase()` ( `src/lib/test/database.ts` ). Assert as the app role
-   (`asApp()`), never as owner: RLS must be what keeps tenants apart (reference:
+   (`asApp()`), never as owner: the app role's grants must be what allows it (reference:
    `src/lib/server/users.test.ts`).
 4. **Endpoints** — `src/routes/api/**/+server.ts`: test the service they call in tier 3; test
    the handler only for its own branches (permission, parsing, status codes).
@@ -107,8 +107,7 @@ first ).
   was called" alone is not done; when a call IS the behaviour, assert its arguments.
 - **Test behaviour, not implementation** — mock at real boundaries ( database, auth, fetch,
   filesystem ), never the module's own internals.
-- **This template's classics** — another tenant's rows must be invisible ( run the same call
-  inside a second `runWithTenant` ); a role without the permission must be refused; user-facing
+- **This template's classics** — a role without the permission must be refused; user-facing
   text comes from `m.*()` ( the base locale is `en` in tests ); unknown ids degrade instead of
   throwing where the code says they do.
 - **Mock hygiene** — `vi.restoreAllMocks()` in `afterEach`, or `vi.spyOn` + `mockRestore`. When

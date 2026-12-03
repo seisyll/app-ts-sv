@@ -24,7 +24,7 @@ Each fact lives in one place. The type says what kind of work it is. Fields hold
 |-------|--------|---------|
 | State, one at a time | `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `backlog`, `wontfix`, `duplicate` | Whether a run may pick the issue up |
 | Risk | `risk:data`, `risk:auth` | Forces a question first, a security review and a full CI run |
-| Area | `area:ui` ( components, pages, themes ), `area:db` ( Prisma schema, migrations, RLS ), `area:tooling` ( build, scripts, CI, skills ) | Which part of the code |
+| Area | `area:ui` ( components, pages, themes ), `area:db` ( Prisma schema, migrations, grants ), `area:tooling` ( build, scripts, CI, skills ) | Which part of the code |
 | Quality | `regression`, `manual-check`, `accessibility` | A bug that came back. A bug closed with a written check instead of a test |
 
 `bug` and `enhancement` are written by triage. The type is set from them.

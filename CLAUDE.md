@@ -1,8 +1,12 @@
 # app-ts-sv
 
 SvelteKit 3 + Svelte 5 template for web apps and SaaS: Bun, Tailwind 4, shadcn-svelte, Prisma 7
-on Postgres with row-level security, better-auth, paraglide i18n. `README.md` explains every
-module; `DESIGN.md` holds the visual rules. Read the section for what you're touching first.
+on Postgres, better-auth, paraglide i18n. `README.md` explains every module; `DESIGN.md` holds
+the visual rules. Read the section for what you're touching first.
+
+This is the **no-tenancy variant** ( branch `feature-no-tenancy` ): one workspace per
+deployment, no tenants table, no row-level security. It never merges into `v1.0.0`; template
+fixes come in with `git merge v1.0.0`, resolved toward one workspace.
 
 ## Required skills
 
@@ -33,10 +37,12 @@ Load these at the start of every task in this project, not only when one seems t
   DESIGN.md has the rulesets. A project made from this template runs `/impeccable init` once
   to write its own `PRODUCT.md`; when impeccable documents the project's visual system in
   DESIGN.md, extend the existing rules there rather than replacing them.
-- **Tenant data goes through `db`, not `prisma`.** `db` ( `#lib/server/db` ) scopes every query
-  to the request's tenant; `prisma` is the raw client for the control plane and tests. A new
-  tenant-scoped table calls `SELECT app_enable_tenant_rls( '<table>' )` in its migration.
-  Write migrations with `prisma migrate diff` and review them; tests assert as the app role.
+- **The app holds only what its migrations grant `app_rls`.** Data goes through `db`
+  ( `#lib/server/db` ), which refuses a role that holds more. A new table's migration grants
+  it: `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO app_rls`, or less where the app
+  needs less ( `grants.test.ts` fails until it does ). Settings tables hold one row: upsert
+  with `where: ONE_ROW`. Write migrations with `prisma migrate diff` and review them; tests
+  assert as the app role.
 
 - **Optional features are modules** ( `config/modules.ts`, README "Modules and clients" ).
   Code that uses a module from outside it guards with the literal `MODULES.<id>` so a build
