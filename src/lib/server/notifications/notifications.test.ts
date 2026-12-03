@@ -109,4 +109,10 @@ describe( 'notifications', () => {
 		await service.notify( { type: 'role.changed', params: { role: 'admin', by: 'Ada' }, to: { users: [ users.mia ] } } )
 		await vi.waitFor( () => expect( listOutbox() ).toEqual( expect.arrayContaining( [ expect.objectContaining( { to: 'mia@example.test', subject: 'You\'re now Admin', text: expect.stringContaining( 'Changed by Ada' ) } ) ] ) ), { timeout: 5_000 } )
 	}, 20_000 )
+
+	it( 'skips an id that is no user, and still tells the rest', async() => {
+		await service.notify( { type: 'role.changed', params: { role: 'member', by: 'Alan' }, to: { users: [ crypto.randomUUID(), users.ada ] } } )
+
+		expect( ( await service.listNotifications( users.ada ) ).items.map( ( item ) => item.body ) ).toContain( 'Changed by Alan' )
+	} )
 } )

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { helpAvailable, helpEntry } from '#lib/help/index.js'
 import { getLocale, overwriteGetLocale } from '#lib/paraglide/runtime.js'
 import { helpArticle, helpList } from './help'
 
@@ -29,5 +30,11 @@ describe( 'help', () => {
 
 	it( 'has nothing for an unknown article', async() => {
 		expect( await helpArticle( 'nope' ) ).toBeNull()
+	} )
+
+	it( 'hides an article whose module is off', () => {
+		expect( helpAvailable( helpEntry( 'email-setup' ), [ 'users', 'captcha' ] ) ).toBe( false )
+		expect( helpAvailable( helpEntry( 'email-setup' ), [ 'mail' ] ) ).toBe( true )
+		expect( helpAvailable( helpEntry( 'nope' ) ) ).toBe( false )
 	} )
 } )
