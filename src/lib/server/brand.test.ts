@@ -52,6 +52,16 @@ describe( 'brand', () => {
 		expect( await brand.loadBrandSetting() ).toEqual( { logo: null, favicon: ids.favicon } )
 	} )
 
+	it( 'takes the deployment\'s name from WORKSPACE_NAME', async() => {
+		vi.stubEnv( 'WORKSPACE_NAME', 'Acme Inc' )
+
+		try {
+			expect( ( await brand.loadBrand() )?.name ).toBe( 'Acme Inc' )
+		} finally {
+			vi.unstubAllEnvs()
+		}
+	} )
+
 	it( 'is "no brand", not an error, without a database', async() => {
 		vi.spyOn( t.db.appearanceSetting, 'findFirst' ).mockRejectedValueOnce( new Error( 'down' ) )
 

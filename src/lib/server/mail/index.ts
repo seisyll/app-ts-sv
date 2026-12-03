@@ -1,7 +1,6 @@
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import nodemailer from 'nodemailer'
 import { dev } from '$app/env'
-import { APP } from '#lib/config.js'
 import { mediaIdsIn, parseRichText } from '#lib/editor/document.js'
 import type { MailSettingsInput, MailTemplateInput } from '#lib/mail.js'
 import { m } from '#lib/paraglide/messages.js'
@@ -10,6 +9,7 @@ import { db, ONE_ROW } from '#lib/server/db/index.js'
 import { moduleActive } from '#lib/server/modules.js'
 import type { MailSetting } from '#lib/server/db/generated/client.js'
 import { appUrl } from '#lib/server/url.js'
+import { workspaceName } from '#lib/server/workspace.js'
 import { record } from './outbox'
 import { defaultMailContent, MAIL_TEMPLATES, renderMail, type MailContent, type MailTemplateKey } from './templates'
 
@@ -130,12 +130,12 @@ export async function sendMail( { to, template, values = {} } : { to : MailRecip
 	const [ setting, content ] = await Promise.all( [ db.mailSetting.findFirst(), MAIL_TEMPLATES[ template ].editable ? loadMailTemplate( template ) : null ] )
 	const mail = renderMail( template, {
 		content: content ?? defaultMailContent( template ),
-		values : { name: to.name ?? '', workspace: APP.name, ...values },
+		values : { name: to.name ?? '', workspace: workspaceName(), ...values },
 		baseUrl: appUrl()
 	} )
 
 	if ( dev )
-		record( { workspace: APP.name, to: to.email, ...mail, sent: !!setting } )
+		record( { workspace: workspaceName(), to: to.email, ...mail, sent: !!setting } )
 
 	if ( !setting ) {
 		if ( dev )

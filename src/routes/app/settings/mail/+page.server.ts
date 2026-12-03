@@ -2,13 +2,13 @@ import { fail } from '@sveltejs/kit'
 import { message, superValidate } from 'sveltekit-superforms'
 import { valibot } from 'sveltekit-superforms/adapters'
 import { dev } from '$app/env'
-import { APP } from '#lib/config.js'
 import { mailSettingsSchema, type MailSettingsInput } from '#lib/mail.js'
 import { m } from '#lib/paraglide/messages.js'
 import { audit, changesBetween } from '#lib/server/audit.js'
 import { validateForm } from '#lib/server/forms.js'
 import { requirePermission } from '#lib/server/guards.js'
 import { customisedMailTemplates, loadMailSettings, MAIL_TEMPLATE_KEYS, MAIL_TEMPLATES, saveMailSettings, sendMail } from '#lib/server/mail/index.js'
+import { workspaceName } from '#lib/server/workspace.js'
 import type { Actions, PageServerLoad } from './$types'
 
 // The workspace's mail server and its emails. Admin-only, like its sibling settings.
@@ -16,7 +16,7 @@ export const load : PageServerLoad = async( event ) => {
 	await requirePermission( event, { settings: [ 'update' ] } )
 
 	const [ settings, customised ] = await Promise.all( [ loadMailSettings(), customisedMailTemplates() ] )
-	const blank : MailSettingsInput = { host: '', port: 587, security: 'starttls', username: '', password: '', fromName: APP.name, fromEmail: '' }
+	const blank : MailSettingsInput = { host: '', port: 587, security: 'starttls', username: '', password: '', fromName: workspaceName(), fromEmail: '' }
 
 	return {
 		form       : await superValidate( settings ? { ...settings, password: '' } : blank, valibot( mailSettingsSchema ), { errors: false } ),

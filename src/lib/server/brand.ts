@@ -1,8 +1,8 @@
-import { APP } from '#lib/config.js'
 import type { Brand, BrandSetting } from '#lib/brand.js'
 import { mediaUrl } from '#lib/media.js'
 import { db, ONE_ROW } from '#lib/server/db/index.js'
 import { activeModules } from '#lib/server/modules.js'
+import { workspaceName } from '#lib/server/workspace.js'
 
 // The stored ids, for the settings form. No row yet: none.
 export async function loadBrandSetting() : Promise<BrandSetting> {
@@ -31,7 +31,7 @@ export async function loadBrand() : Promise<Brand | null> {
 		const [ setting, images ] = await Promise.all( [ loadBrandSetting(), brandImagesOn() ] )
 		const url = ( id : string | null ) => ( images && id ? mediaUrl( id, 'thumb' ) : null )
 
-		return { name: APP.name, logo: url( setting.logo ), favicon: url( setting.favicon ) }
+		return { name: workspaceName(), logo: url( setting.logo ), favicon: url( setting.favicon ) }
 	} catch {
 		return null
 	}

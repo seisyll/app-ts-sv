@@ -1,7 +1,6 @@
 import { error, redirect } from '@sveltejs/kit'
 import { message, setError, superValidate } from 'sveltekit-superforms'
 import { valibot } from 'sveltekit-superforms/adapters'
-import { APP } from '#lib/config.js'
 import { mailTemplateSchema } from '#lib/mail.js'
 import { m } from '#lib/paraglide/messages.js'
 import { audit } from '#lib/server/audit.js'
@@ -19,6 +18,7 @@ import {
 	saveMailTemplate,
 	type MailTemplateKey
 } from '#lib/server/mail/index.js'
+import { workspaceName } from '#lib/server/workspace.js'
 import type { Actions, PageServerLoad } from './$types'
 
 function templateKey( key : string ) : MailTemplateKey {
@@ -44,7 +44,7 @@ export const load : PageServerLoad = async( event ) => {
 		customised : !!custom,
 		form       : await superValidate( content, valibot( mailTemplateSchema ) ),
 		// The saved version with made-up values, as a recipient would see it.
-		preview    : renderMail( key, { content, values: { ...sampleMailValues(), workspace: APP.name }, baseUrl: event.url.origin } )
+		preview    : renderMail( key, { content, values: { ...sampleMailValues(), workspace: workspaceName() }, baseUrl: event.url.origin } )
 	}
 }
 
