@@ -62,7 +62,7 @@ export async function saveMailSettings( input : MailSettingsInput ) : Promise<vo
 		...( !input.username ? { password: null } : password ? { password: await symmetricEncrypt( { key: key(), data: password } ) } : {} )
 	}
 
-	await db.mailSetting.upsert( { where: ONE_ROW, create: data, update: data } )
+	await db.mailSetting.upsert( { where: ONE_ROW, create: { ...ONE_ROW, ...data }, update: data } )
 }
 
 // Can this workspace send mail? Needs the module; then always in dev ( the outbox takes it ),

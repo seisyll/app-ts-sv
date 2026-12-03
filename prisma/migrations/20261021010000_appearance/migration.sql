@@ -18,3 +18,6 @@ CREATE TABLE "appearance_settings" (
 );
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON appearance_settings TO app_rls;
+
+-- One row, ever: the app reads and writes id 1 ( ONE_ROW ).
+ALTER TABLE "appearance_settings" ADD CONSTRAINT "appearance_settings_one_row" CHECK ("id" = 1);

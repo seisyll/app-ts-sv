@@ -92,4 +92,15 @@ describe( 'database grants', () => {
 		await t.asApp()
 		await expect( checked( () => t.db.user.count() ) ).resolves.toBeTypeOf( 'number' )
 	} )
+
+	it( 'holds each settings table to one row', async() => {
+		await t.asOwner()
+
+		const tables = await t.db.$queryRaw<{ name : string }[]>`
+			SELECT conrelid::regclass::text AS name FROM pg_constraint
+			WHERE contype = 'c' AND pg_get_constraintdef( oid ) = 'CHECK ((id = 1))'
+			ORDER BY 1`
+
+		expect( tables.map( ( row ) => row.name ) ).toEqual( [ 'appearance_settings', 'captcha_settings', 'mail_settings', 'site_settings' ] )
+	} )
 } )

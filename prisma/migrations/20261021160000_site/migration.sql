@@ -27,3 +27,6 @@ CREATE TABLE "site_pages" (
 CREATE UNIQUE INDEX "site_pages_key_locale_key" ON "site_pages"("key", "locale");
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON site_settings, site_pages TO app_rls;
+
+-- One row, ever: the app reads and writes id 1 ( ONE_ROW ).
+ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_one_row" CHECK ("id" = 1);

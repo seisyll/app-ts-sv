@@ -36,3 +36,6 @@ CREATE UNIQUE INDEX "mail_templates_key_locale_key" ON "mail_templates"("key", "
 
 -- The SMTP password column holds ciphertext only.
 GRANT SELECT, INSERT, UPDATE, DELETE ON mail_settings, mail_templates TO app_rls;
+
+-- One row, ever: the app reads and writes id 1 ( ONE_ROW ).
+ALTER TABLE "mail_settings" ADD CONSTRAINT "mail_settings_one_row" CHECK ("id" = 1);

@@ -53,7 +53,7 @@ export async function saveBrand( setting : BrandSetting ) : Promise<keyof BrandS
 
 	await db.$transaction( async( tx ) => {
 		await tx.media.updateMany( { where: { id: { in: ids } }, data: { public: true } } )
-		await tx.appearanceSetting.upsert( { where: ONE_ROW, create: data, update: data } )
+		await tx.appearanceSetting.upsert( { where: ONE_ROW, create: { ...ONE_ROW, ...data }, update: data } )
 	} )
 
 	return null

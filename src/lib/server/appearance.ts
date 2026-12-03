@@ -66,7 +66,7 @@ export async function loadAppearance( userId : string ) : Promise<AppearanceStat
 }
 
 export async function saveWorkspaceAppearance( setting : AppearanceSetting ) : Promise<void> {
-	await db.appearanceSetting.upsert( { where: ONE_ROW, create: setting, update: setting } )
+	await db.appearanceSetting.upsert( { where: ONE_ROW, create: { ...ONE_ROW, ...setting }, update: setting } )
 }
 
 export async function saveUserAppearance( userId : string, override : AppearanceOverride ) : Promise<void> {

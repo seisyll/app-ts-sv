@@ -15,3 +15,6 @@ CREATE TABLE "captcha_settings" (
 );
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON captcha_settings TO app_rls;
+
+-- One row, ever: the app reads and writes id 1 ( ONE_ROW ).
+ALTER TABLE "captcha_settings" ADD CONSTRAINT "captcha_settings_one_row" CHECK ("id" = 1);

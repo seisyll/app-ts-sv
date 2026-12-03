@@ -38,7 +38,7 @@ export async function saveCaptchaSettings( input : CaptchaSettingsInput ) : Prom
 		...( secret ? { secret: await symmetricEncrypt( { key: key(), data: secret } ) } : stored && stored.provider !== input.provider ? { secret: null } : {} )
 	}
 
-	await db.captchaSetting.upsert( { where: ONE_ROW, create: data, update: data } )
+	await db.captchaSetting.upsert( { where: ONE_ROW, create: { ...ONE_ROW, ...data }, update: data } )
 }
 
 export type ActiveCaptcha = CaptchaWidgetConfig & { secret : string, mode : 'adaptive' | 'always', triggerAfter : number }

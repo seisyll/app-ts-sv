@@ -24,7 +24,7 @@ export async function saveSiteSetting( input : SiteSettingsInput ) : Promise<voi
 		links  : Object.fromEntries( Object.entries( input.links ).filter( ( [ , href ] ) => href ) )
 	}
 
-	await db.siteSetting.upsert( { where: ONE_ROW, create: data, update: data } )
+	await db.siteSetting.upsert( { where: ONE_ROW, create: { ...ONE_ROW, ...data }, update: data } )
 }
 
 // Which pages this workspace has in the current language — for the settings list.
