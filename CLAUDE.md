@@ -41,8 +41,8 @@ Load these at the start of every task in this project, not only when one seems t
   ( `#lib/server/db` ), which refuses a role that holds more. A new table's migration grants
   it: `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO app_rls`, or less where the app
   needs less ( `grants.test.ts` fails until it does ). Settings tables hold one row: upsert
-  with `where: ONE_ROW`. Write migrations with `prisma migrate diff` and review them; tests
-  assert as the app role.
+  with `where: ONE_ROW` and `ONE_ROW` in `create`. Write migrations with
+  `prisma migrate diff` and review them; tests assert as the app role.
 
 - **Optional features are modules** ( `config/modules.ts`, README "Modules and clients" ).
   Code that uses a module from outside it guards with the literal `MODULES.<id>` so a build

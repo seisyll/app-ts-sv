@@ -9,7 +9,7 @@ is all the server needs.
 | `docker-compose.yml` | The stack: `db`, `redis`, `migrate` (one shot), `app`, `caddy`, `backup` |
 | `Caddyfile` | HTTPS for the domain |
 | `.env.example` → `.env` | The stack's settings: image, domain, database passwords |
-| `app.env.example` → `app.env` | The app's settings (auth, first admin, social sign-in) |
+| `app.env.example` → `app.env` | The app's settings (workspace name, auth, first admin, social sign-in) |
 | `first-run.sh` | Writes both env files with generated secrets, then starts everything |
 | `upgrade.sh` | Pulls the image `.env` names and restarts (migrations run first) |
 | `backup.sh` | The backup service's daily loop |

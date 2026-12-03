@@ -235,9 +235,10 @@ with a preview, saved with the rest under the SaveBar.
   media; deleting the file clears them. Saving checks each is an image in the library and
   makes it **public** (see Media) — visitors who aren't signed in load them too.
 - **Reading:** the root layout's load (`loadBrand`, `src/lib/server/brand.ts`) gives every
-  page `data.brand` = `{ name, logo, favicon }` (the name is `APP.name`, the images thumbnail
-  URLs), or `null` with no database — then each surface shows its own mark: initials in the
-  sidebar and above sign-in, the theme's mark on the public site, no favicon.
+  page `data.brand` = `{ name, logo, favicon }` (the name is `WORKSPACE_NAME`, else
+  `APP.name`; the images thumbnail URLs), or `null` with no database — then each surface
+  shows its own mark: initials in the sidebar and above sign-in, the theme's mark on the
+  public site, no favicon.
 - **Themes** get `site.logo` and show it instead of their mark.
 - **Not built:** an Apple touch icon or `/favicon.ico` (the favicon is the WebP thumbnail),
   wide-logo layouts in the sidebar (it's a square there).
@@ -568,12 +569,13 @@ bun run db:reset       # wipe and set up again
 - **Two roles.** Migrations and seeds run as the owner (`DATABASE_OWNER_URL`). The app
   connects as `app_rls` (`DATABASE_URL`): not the owner, not superuser, so it holds only
   what it was granted — rows to read and write, an append-only audit log, no schema
-  changes. Before its first query it refuses a role that holds more (`assertAppRole`).
+  changes. Before its first query, model or raw, it refuses a role that holds more: the
+  owner, a superuser, or one that may rewrite the audit log (`assertAppRole`).
 - **One workspace per deployment.** A client that needs its own data gets its own
-  deployment and database (`deploy/`).
+  deployment and database (`deploy/`), named by `WORKSPACE_NAME`.
 - **Queries** (`src/lib/server/db`): `db.<model>`, and `db.$transaction( async( tx ) => … )`
-  for several statements. The settings tables hold one row: upsert it with
-  `where: ONE_ROW`.
+  for several statements. The settings tables hold one row (a `CHECK` on `id = 1`): upsert
+  it with `where: ONE_ROW`, and `ONE_ROW` in `create` too.
 - **A new table:** add the model, write the migration with `prisma migrate diff` (or
   `bunx prisma migrate dev --create-only --name <name>`), and append
   `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO app_rls;` to it — fewer rights where
@@ -600,8 +602,9 @@ const window = await hit( redisKey( 'login', email ), 15 * 60_000 )   // { count
 const { allowed } = await rateLimit( redisKey( 'contact', ip ), 5, 60_000 )
 ```
 
-- **Keys** are their parts joined by `:` (`redisKey()`). Two deployments never share a
-  Redis database: give each its own `REDIS_URL`.
+- **Keys** are their parts joined by `:` (`redisKey()`), each behind the deployment's host
+  (`BETTER_AUTH_URL`, ioredis's `keyPrefix`): two deployments on one Redis never share a
+  counter or a lock.
 - **Windows are fixed:** the first hit starts one, later hits don't move its end.
 - `redis()` is the ioredis client itself (or `null`), for anything else.
 - **Detach:** delete `src/lib/server/redis.ts`, the compose service and `ioredis`; the
@@ -845,7 +848,8 @@ guide: `DOMAIN=… IMAGE=… ADMIN_EMAIL=… deploy/first-run.sh` on a fresh ser
 - **`/health`**: 200 while the database answers, 503 when it doesn't (the image's
   `HEALTHCHECK`); Redis is reported, never fatal.
 - **Behind the proxy:** adapter-node reads the visitor's address from `X-Forwarded-For`
-  (which Caddy overwrites) and the URL from `X-Forwarded-Proto` / `-Host`.
+  (which Caddy overwrites) and the URL from `X-Forwarded-Proto` / `-Host`. Links in emails
+  use `BETTER_AUTH_URL`, never the host a request names.
 
 ## Testing
 
