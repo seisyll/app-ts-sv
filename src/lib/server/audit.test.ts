@@ -58,8 +58,10 @@ describe( 'audit', () => {
 	} )
 
 	it( 'is append-only for the app: no update, no delete', async() => {
-		await expect( t.db.auditLog.updateMany( { data: { actorName: 'Mallory' } } ) ).rejects.toThrow()
-		await expect( t.db.auditLog.deleteMany() ).rejects.toThrow()
+		// Each in a transaction of its own: a refused statement outside one ends PGlite's only
+		// connection, and the next would fail on that, not on the grants.
+		await expect( t.db.$transaction( ( tx ) => tx.auditLog.updateMany( { data: { actorName: 'Mallory' } } ) ) ).rejects.toThrow( /permission denied/ )
+		await expect( t.db.$transaction( ( tx ) => tx.auditLog.deleteMany() ) ).rejects.toThrow( /permission denied/ )
 	} )
 
 	it( 'keeps the actor\'s name after their account is gone', async() => {

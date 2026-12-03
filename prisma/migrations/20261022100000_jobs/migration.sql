@@ -12,5 +12,6 @@ CREATE TABLE "job_runs" (
     CONSTRAINT "job_runs_pkey" PRIMARY KEY ("name")
 );
 
--- The app records runs; it never removes one.
+-- The app records runs; it never removes one ( revoked first, like the audit log ).
+REVOKE ALL ON job_runs FROM app_rls;
 GRANT SELECT, INSERT, UPDATE ON job_runs TO app_rls;

@@ -9,6 +9,7 @@ async function refused( write : ( t : TestDatabase ) => Promise<unknown> ) {
 
 	try {
 		await t.db.user.create( { data: { name: 'A', email: 'a@example.test' } } )
+		await t.asApp()
 
 		return await write( t ).then( () => null, ( caught ) => caught )
 	} finally {

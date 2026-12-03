@@ -26,5 +26,7 @@ CREATE INDEX "audit_logs_action_idx" ON "audit_logs"("action");
 ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 
--- Append-only: no UPDATE, no DELETE.
+-- Append-only: no UPDATE, no DELETE. Revoked first, so no right the database hands out by
+-- default ( ALTER DEFAULT PRIVILEGES ) outlives this.
+REVOKE ALL ON audit_logs FROM app_rls;
 GRANT SELECT, INSERT ON audit_logs TO app_rls;
