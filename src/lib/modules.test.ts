@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { definePreset } from '#config/define.js'
 import { MODULE_IDS, moduleDefinition, routeOwner, type ModuleId } from '#config/modules.js'
 import { full } from '#config/presets/full.js'
@@ -86,5 +86,28 @@ describe( 'the deployment\'s modules', () => {
 		expect( await activeModules() ).toEqual( MODULE_IDS )
 		expect( await moduleActive( 'media' ) ).toBe( true )
 		await expect( requireModule( 'media' ) ).resolves.toBeUndefined()
+	} )
+
+	it( 'close the routes of a module the build leaves out: 404, or its whenOff', async() => {
+		vi.resetModules()
+		vi.doMock( '#lib/modules.js', async( original ) => ( { ...await original<object>(), isBuilt: ( id : string ) => id !== 'media' && id !== 'site' && id !== 'notifications' } ) )
+
+		const { handleModules } = await import( '#lib/server/modules.js' )
+		const resolve = vi.fn( async() => new Response( 'ok' ) )
+		const request = ( id : string ) => handleModules( { event: { route: { id } }, resolve } as never )
+
+		try {
+			await expect( request( '/app/media' ) ).rejects.toMatchObject( { status: 404 } )
+			// A page component alone: its stub would render an empty page.
+			await expect( request( '/app/notifications' ) ).rejects.toMatchObject( { status: 404 } )
+			await expect( request( '/(site)' ) ).rejects.toMatchObject( { status: 307, location: '/app' } )
+			// The playground goes by the build's stubs alone.
+			expect( await ( await request( '/(dev)/hello/media' ) ).text() ).toBe( 'ok' )
+			expect( await ( await request( '/app/users' ) ).text() ).toBe( 'ok' )
+			expect( resolve ).toHaveBeenCalledTimes( 2 )
+		} finally {
+			vi.doUnmock( '#lib/modules.js' )
+			vi.resetModules()
+		}
 	} )
 } )

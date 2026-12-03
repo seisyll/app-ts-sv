@@ -7,6 +7,7 @@ import { auth, type Session } from '#lib/server/auth.js'
 import { checkEnv } from '#lib/server/env.js'
 import { startJobs } from '#lib/server/jobs/index.js'
 import { log, withLog } from '#lib/server/log.js'
+import { handleModules } from '#lib/server/modules.js'
 import { requireUser } from '#lib/server/guards.js'
 import { CLIENT_IP } from '#lib/server/sign-in-guard.js'
 // Localised valibot messages for server-side validation ( see src/lib/validation.ts ).
@@ -142,4 +143,4 @@ const handleAppGuard : Handle = async( { event, resolve } ) => {
 	return resolve( event )
 }
 
-export const handle = sequence( handleLog, handleHeaders, handleLocale, handleAppearance, handleAuth, handleAppGuard )
+export const handle = sequence( handleLog, handleHeaders, handleLocale, handleAppearance, handleModules, handleAuth, handleAppGuard )
