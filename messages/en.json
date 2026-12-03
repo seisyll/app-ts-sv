@@ -1010,7 +1010,7 @@
 	"job_auth_expired": "Remove expired sessions and links",
 	"job_signins_purge": "Remove sign-in attempts older than 90 days",
 	"jobs_title": "Scheduled jobs",
-	"jobs_desc": "What this deployment does on its own, for every workspace. Times are in {zone}.",
+	"jobs_desc": "What this deployment does on its own. Times are in {zone}.",
 	"jobs_next": "Next",
 	"jobs_last": "Last run",
 	"jobs_never": "Not run yet",

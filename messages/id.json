@@ -1010,7 +1010,7 @@
 	"job_auth_expired": "Hapus sesi dan tautan kedaluwarsa",
 	"job_signins_purge": "Hapus percobaan masuk yang lebih dari 90 hari",
 	"jobs_title": "Tugas terjadwal",
-	"jobs_desc": "Yang dikerjakan deployment ini sendiri, untuk setiap ruang kerja. Waktu dalam {zone}.",
+	"jobs_desc": "Yang dikerjakan deployment ini sendiri. Waktu dalam {zone}.",
 	"jobs_next": "Berikutnya",
 	"jobs_last": "Terakhir",
 	"jobs_never": "Belum pernah",
